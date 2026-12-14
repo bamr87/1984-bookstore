@@ -1,5 +1,6 @@
 """Analysis: what is in stock and what it is worth, what sells and what sits, and how clean the
-catalog is. Every figure is a query over the live tables; nothing is cached or estimated.
+catalog is. Every figure is a query over the live tables; the only estimates are the market values,
+which ``market.py`` derives from the open market's prices and are labelled as such.
 """
 
 from __future__ import annotations
@@ -23,6 +24,10 @@ def summary(conn: sqlite3.Connection) -> dict[str, Any]:
         "AVG(julianday('now') - julianday(acquired_at)) AS age FROM copies WHERE status = 'in_stock'"
     ).fetchone()
     scans = {r["status"]: r["n"] for r in conn.execute("SELECT status, COUNT(*) AS n FROM scans GROUP BY status")}
+    valued = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(value_cents), 0) AS v, SUM(basis != 'similar') AS priced, "
+                          "COALESCE(SUM(total_cents), 0) AS t, MAX(base_cents) AS base FROM book_values").fetchone()
+    in_stock = conn.execute("SELECT COALESCE(SUM(v.value_cents), 0) AS v, COALESCE(SUM(v.total_cents), 0) AS t FROM copies c "
+                            "JOIN book_values v ON v.book_id = c.book_id WHERE c.status = 'in_stock'").fetchone()
     return {
         "books": one("SELECT COUNT(*) FROM books"),
         "authors": one("SELECT COUNT(DISTINCT author_id) FROM book_authors"),
@@ -31,6 +36,9 @@ def summary(conn: sqlite3.Connection) -> dict[str, Any]:
         "average_days_in_stock": round(stock["age"], 1) if stock["age"] is not None else None,
         "sales": {"units": sales["units"], "revenue_cents": sales["revenue"], "margin_cents": sales["margin"], "units_with_cost": sales["costed"] or 0},
         "scans": {s: scans.get(s, 0) for s in ("pending", "review", "accepted", "rejected")},
+        "market": {"books_valued": valued["n"], "priced_by_market": valued["priced"] or 0, "value_cents": valued["v"],
+                   "base_cents": valued["base"] or 0, "total_cents": valued["t"],
+                   "in_stock_value_cents": in_stock["v"], "in_stock_total_cents": in_stock["t"]},
         "quality": quality(conn),
     }
 
@@ -46,11 +54,14 @@ def quality(conn: sqlite3.Connection) -> dict[str, int]:
         "no_cover": one("SELECT COUNT(*) FROM books WHERE cover_url IS NULL"),
         "in_stock_unpriced": one("SELECT COUNT(*) FROM copies WHERE status = 'in_stock' AND price_cents IS NULL"),
         "in_stock_unshelved": one("SELECT COUNT(*) FROM copies WHERE status = 'in_stock' AND location_id IS NULL"),
+        "no_market_price": one("SELECT COUNT(*) FROM books b WHERE NOT EXISTS "
+                               "(SELECT 1 FROM book_values v WHERE v.book_id = b.id AND v.basis != 'similar')"),
     }
 
 
 def breakdown(conn: sqlite3.Connection, by: str, *, limit: int = 25) -> list[dict[str, Any]]:
-    """Titles, in-stock copies, stock value and units sold, grouped by one dimension."""
+    """Titles, in-stock copies, stock value, units sold and estimated market value, grouped by one dimension.
+    The market value is of one copy of each title; for location and condition, of the copies in stock."""
     if by not in BREAKDOWNS:
         raise ValueError(f"breakdown by one of: {', '.join(BREAKDOWNS)}")
     if by in ("location", "condition"):
@@ -60,8 +71,10 @@ def breakdown(conn: sqlite3.Connection, by: str, *, limit: int = 25) -> list[dic
                          COUNT(DISTINCT CASE WHEN c.status = 'in_stock' THEN c.book_id END) AS titles,
                          SUM(c.status = 'in_stock') AS in_stock,
                          COALESCE(SUM(CASE WHEN c.status = 'in_stock' THEN c.price_cents END), 0) AS retail_cents,
-                         SUM(c.status = 'sold') AS sold
-                  FROM copies c LEFT JOIN locations l ON l.id = c.location_id
+                         SUM(c.status = 'sold') AS sold,
+                         COALESCE(SUM(CASE WHEN c.status = 'in_stock' THEN v.value_cents END), 0) AS value_cents,
+                         COALESCE(SUM(CASE WHEN c.status = 'in_stock' THEN v.total_cents END), 0) AS total_cents
+                  FROM copies c LEFT JOIN locations l ON l.id = c.location_id LEFT JOIN book_values v ON v.book_id = c.book_id
                   GROUP BY k ORDER BY in_stock DESC, sold DESC, k LIMIT ?"""
     else:
         key, join = {
@@ -77,11 +90,14 @@ def breakdown(conn: sqlite3.Connection, by: str, *, limit: int = 25) -> list[dic
                                  FROM copies WHERE status = 'in_stock' GROUP BY book_id),
                        sold AS (SELECT book_id, COUNT(*) AS n FROM sales WHERE returned_at IS NULL GROUP BY book_id)
                   SELECT g.k AS k, COUNT(*) AS titles, COALESCE(SUM(st.n), 0) AS in_stock,
-                         COALESCE(SUM(st.v), 0) AS retail_cents, COALESCE(SUM(so.n), 0) AS sold
+                         COALESCE(SUM(st.v), 0) AS retail_cents, COALESCE(SUM(so.n), 0) AS sold,
+                         COALESCE(SUM(bv.value_cents), 0) AS value_cents, COALESCE(SUM(bv.total_cents), 0) AS total_cents
                   FROM grp g LEFT JOIN stock st ON st.book_id = g.book_id LEFT JOIN sold so ON so.book_id = g.book_id
+                       LEFT JOIN book_values bv ON bv.book_id = g.book_id
                   GROUP BY g.k ORDER BY in_stock DESC, titles DESC, g.k LIMIT ?"""
     rows = conn.execute(sql, (limit,)).fetchall()
-    return [{"key": r["k"], "titles": r["titles"], "in_stock": r["in_stock"] or 0, "retail_cents": r["retail_cents"], "sold": r["sold"] or 0} for r in rows]
+    return [{"key": r["k"], "titles": r["titles"], "in_stock": r["in_stock"] or 0, "retail_cents": r["retail_cents"], "sold": r["sold"] or 0,
+             "value_cents": r["value_cents"], "total_cents": r["total_cents"]} for r in rows]
 
 
 def sales_by_period(conn: sqlite3.Connection, *, period: str = "month", limit: int = 24) -> list[dict[str, Any]]:

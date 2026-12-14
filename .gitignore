@@ -10,6 +10,7 @@ dist/
 .env
 .env.*
 !.env.example
+compose.override.yml
 *.db
 *.db-wal
 *.db-shm
@@ -18,3 +19,11 @@ dist/
 # tool output
 .playwright-mcp/
 test-results/
+
+# the scanned card PDF and what tools/digitize makes from it: data, kept out of git
+# (the folder's README and audit are tracked)
+book-inventory-combined.pdf
+book-inventory-digitized/*
+!book-inventory-digitized/README.md
+!book-inventory-digitized/audit-*.csv
+.DS_Store

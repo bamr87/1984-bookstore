@@ -7,10 +7,22 @@ be checked later. A ``Candidate`` is a book a metadata provider offers as the ma
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Iterable
 
 CONDITIONS = ("new", "fine", "very_good", "good", "fair", "poor")
 BINDINGS = ("paperback", "hardcover", "mass_market", "trade_paperback", "library_binding", "board", "spiral", "other")
+
+# The 1978-84 inventory cards. A carded book was in print when the shop received it: published no later
+# than its first receipt, and no later than 1984 when its card has no receipt in those years (a receipt
+# outside them is a later reorder or a misread date, so it says nothing about the printing).
+CARD_SOURCES = frozenset({"card", "docai", "legacy"})
+CARD_YEARS = (1978, 1984)
+
+
+def card_published_by(receipt_years: Iterable[int | None]) -> int:
+    """The latest year a carded book can have been published."""
+    valid = [y for y in receipt_years if y and CARD_YEARS[0] <= y <= CARD_YEARS[1]]
+    return min(valid) if valid else CARD_YEARS[1]
 
 
 @dataclass
@@ -31,6 +43,7 @@ class Observation:
     receive: int = 0                 # how many copies to put into stock when the scan is accepted
     condition: str | None = None
     location: str | None = None
+    published_by: int | None = None  # the copy was published no later than this year (a 1978-84 card); None: a book in hand today
     notes: list[str] = field(default_factory=list)
     raw: dict[str, Any] | None = None
 

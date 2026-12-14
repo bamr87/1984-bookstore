@@ -10,12 +10,15 @@ The rules, learned from the 2023 pipeline that took the first search hit as the 
 * Cards and OCR swap title and author. Each candidate is scored both ways round, and a swap costs a
   little, so the record as captured wins a tie.
 * A title alone is never enough to accept without review.
+* A 1978-84 inventory card's book was in print by the card's date (``Observation.published_by``): a
+  work whose first edition came later is a later record of it (Open Library holds many duplicates), so
+  it costs a lot, and the earlier record wins.
 """
 
 from __future__ import annotations
 
 from ..models import Candidate, Observation
-from ..text import name_likeness, name_similarity, similarity
+from ..text import head_similarity, name_likeness, name_similarity, similarity
 from .providers import Lookup
 
 # Two unrelated titles of similar length still score ~0.5 on edit-distance ratios, and two unrelated
@@ -26,8 +29,10 @@ TITLE_WEIGHT = 0.6
 AUTHOR_WEIGHT = 0.4
 TITLE_ONLY_CAP = 0.8     # below the default auto-accept threshold on purpose
 SWAP_PENALTY = 0.97
+HEAD_PENALTY = 0.95      # the record's title starts with the candidate's and goes on (a subtitle, a note)
 NAME_AS_TITLE_PENALTY = 0.6
 HINT_BONUS = 0.05
+LATER_RECORD_PENALTY = 0.6   # first published after the card's date: never accepted unseen, and an earlier record wins
 
 
 def _calibrate(value: float, floor: float) -> float:
@@ -36,7 +41,11 @@ def _calibrate(value: float, floor: float) -> float:
 
 def _title_score(observed: str, cand: Candidate) -> float:
     full = f"{cand.title}: {cand.subtitle}" if cand.subtitle else cand.title
-    return _calibrate(max(similarity(observed, cand.title), similarity(observed, full)), TITLE_FLOOR)
+    whole = max(similarity(observed, cand.title), similarity(observed, full))
+    # either side may run on: the card adds a note, or the card has only the start of a long title
+    head = max(head_similarity(observed, cand.title), head_similarity(observed, full),
+               head_similarity(cand.title, observed), head_similarity(full, observed)) * HEAD_PENALTY
+    return _calibrate(max(whole, head), TITLE_FLOOR)
 
 
 def _author_score(observed: list[str], cand: Candidate) -> float:
@@ -77,6 +86,9 @@ def score(obs: Observation, cand: Candidate) -> tuple[float, str]:
     if not options:
         return 0.0, "nothing to compare"
     value, reason = max(options)
+    if obs.published_by and cand.year and cand.year > obs.published_by:
+        value *= LATER_RECORD_PENALTY
+        reason += f"; first published {cand.year}, after the card's {obs.published_by}: a later record, not the shop's copy"
     if obs.isbn_hint and cand.isbn13 and cand.isbn13 == obs.isbn_hint and value >= 0.5:
         value, reason = min(1.0, value + HINT_BONUS), reason + "; the recorded ISBN's edition agrees"
     return round(value, 4), reason

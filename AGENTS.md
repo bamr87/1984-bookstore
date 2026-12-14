@@ -29,11 +29,17 @@ bookstore --db /tmp/try.db serve         # web app on :8040
 | `bookstore/isbn.py`, `text.py`, `money.py` | Pure helpers: ISBN arithmetic, title/name normalization and similarity, cents |
 | `bookstore/db.py` | Connection, forward-only migrations (`MIGRATIONS`, `PRAGMA user_version`), transactions, the audit-trail writer |
 | `bookstore/catalog.py`, `inventory.py`, `organize.py` | Books; copies and their lifecycle; locations, tags, collections, shelving |
-| `bookstore/intake.py` | Scans: record → process (match) → accept / review / reject |
-| `bookstore/enrich/` | `providers.py` (Open Library, Google Books, cache, rate limit) and `matcher.py` (scoring) |
-| `bookstore/scan/` | Barcode photos, inventory-card text, Document AI JSON |
+| `bookstore/intake.py`, `rematch.py` | Scans: record → process (match) → accept / review / reject; a language model's second opinion on the review queue, accepted only when the matcher agrees |
+| `bookstore/enrich/` | `providers.py` (Open Library, Google Books, cache, rate limit), `matcher.py` (scoring), `mirror.py` (the local Open Library built from its dumps) and `editions.py` (a card's evidence against a work's editions; enrichment) |
+| `bookstore/scan/` | Barcode photos, inventory-card text, digitized cards (`cards.py`), Document AI JSON |
+| `bookstore/ai.py`, `graph.py`, `mcp_server.py`, `covers.py` | Embeddings, search by meaning and Ask (Ollama); the Neo4j graph export and queries; the MCP server (`bookstore-mcp`); local covers |
+| `bookstore/booktext.py` | Text from inside the books: ocrmd's exports and destination contract, chapters, the copyright page as edition evidence, search inside the books |
+| `bookstore/market.py`, `rarity.py` | The open market: prices by ISBN (Better World Books through Open Library, eBay), kept as history, each book's estimated retail value, and its signs of rarity |
 | `bookstore/search.py`, `analytics.py`, `transfer.py` | FTS5 search, reports, CSV in/out and the legacy importer |
 | `bookstore/api.py`, `cli.py`, `web/static/` | The three interfaces |
+| `tools/openlibrary/` | `fetch_dumps.sh`: Open Library's monthly data dumps, in parallel ranges |
+| `tools/graph/` | `load_neo4j.sh`: bulk-load the graph CSVs into Neo4j in a container |
+| `tools/digitize/` | Standalone pipeline that turns the scanned card PDF into enhanced images and validated JSON (OpenCV, tesseract, a vision LLM on Ollama); see its README |
 | `legacy/` | The 2023 scripts and data, kept as restored: do not edit |
 
 ## Conventions
@@ -51,5 +57,5 @@ bookstore --db /tmp/try.db serve         # web app on :8040
 ## Standard deviations
 
 - **UPS-OPS-30 / UPS-OPS-31 (Postgres, generated migrations):** SQLite with hand-written forward-only migrations. bookstore is a single-shop, single-writer app whose search is SQLite FTS5; a server database would add an operator burden with no user benefit at this scale. Revisit if multi-store or concurrent-writer use arrives.
-- **UPS-BE-03 (cursor pagination):** `/api/v1/search` pages by an opaque offset cursor because results are ranked by relevance, not by a key.
+- **UPS-BE-03 (cursor pagination):** `/api/v1/search` pages by an opaque offset cursor because results are ranked by relevance or by a sort the caller picks, and can be grouped (a book listed once per author or section), so there is no single key to page by.
 - **UPS-BE-02 (JSON only):** `/api/v1/exports/*.csv` returns CSV; it is a file for a spreadsheet.

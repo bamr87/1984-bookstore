@@ -72,3 +72,47 @@ def test_money():
     assert money.fmt(123456) == "$1,234.56"
     assert money.fmt(-5, "EUR") == "-€0.05"
     assert money.fmt(None) == "—"
+
+
+def test_head_similarity_reads_a_card_title_that_runs_on():
+    from bookstore.text import head_similarity
+
+    assert head_similarity("ART BEFORE COLUMBUS Art of Anct. Mexico", "Art before Columbus") > 0.9
+    assert head_similarity("CONVERSATIONS WITH WILLIE (Somerset Maugham)", "Conversations with Willie") == 1.0
+    assert head_similarity("LIMITS OF ART, I", "The limits of art") > 0.9      # the article and a volume number aside
+    assert head_similarity("Mansfield Park", "Park") == 0.0                    # only the beginning counts
+    assert head_similarity("Mansfield Park", "Mansfield") <= 0.7               # a single word is weak evidence
+    assert head_similarity("Art before Columbus", "Art") == 0.0                # and a short one none
+
+    from bookstore.enrich.matcher import score
+    from bookstore.models import Candidate, Observation
+
+    # a one-word main title with the card's author: a candidate worth showing, never one to accept unseen
+    card = Observation(source="card", title="STYLE An Anti-Textbook", authors=["Lanham, Richard A."])
+    value, _ = score(card, Candidate(provider="openlibrary", title="Style", authors=["Richard A. Lanham"], year=1974))
+    assert 0.45 <= value < 0.88
+
+
+def test_initials_match_the_names_they_stand_for():
+    from bookstore.text import name_similarity
+
+    assert name_similarity("Heizer, R.F.", "Robert Fleming Heizer") >= 0.95
+    assert name_similarity("Eliot, TS", "Thomas Stearns Eliot") >= 0.95       # run-together initials, as the cards type them
+    assert name_similarity("Lawrence, DH", "D. H. Lawrence") >= 0.95
+    assert name_similarity("Tolkien, JRR", "J.R.R. Tolkien") >= 0.95
+    from bookstore.text import person_name
+
+    assert person_name("Eliot, TS") == "T. S. Eliot" and person_name("WILSON, ED") == "Ed Wilson"   # all capitals: maybe a name
+    assert name_similarity("Martin, R.", "Ralph G. Martin") >= 0.95
+    assert name_similarity("Austen, J.", "Henry Austen") <= 0.6               # initials that disagree
+    assert name_similarity("Buel, Richard, jr", "Richard Buel") == 1.0         # a suffix does not count
+
+
+def test_expand_spells_out_a_typists_shortcuts():
+    from bookstore.text import expand, similarity
+
+    assert "seventeenth century" in expand('STUDIES IN 17"CENTURY POETIC').lower()
+    assert expand("WORKING LIFE OF WOMEN IN THE 17th Century").endswith("seventeenth Century")
+    assert expand("BOOK OF GODS & RITES & ANC. CALENDAR") == "BOOK OF GODS & RITES & ancient CALENDAR"
+    assert expand("Between Us") == "Between Us"                              # a word, not an abbreviation
+    assert similarity("COMMUNISTIC SOCIETIES OF THE US", "Communistic Societies of the United States") == 1.0

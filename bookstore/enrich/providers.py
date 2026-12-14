@@ -3,6 +3,9 @@
 ``Lookup`` is the one door to them: it caches every response in the database, spaces requests out
 (Open Library asks clients to be gentle), honours offline mode, and turns failures into an empty
 answer plus a logged warning rather than an exception, so one bad response never stops a batch.
+
+With a local Open Library mirror (``BOOKSTORE_OPENLIBRARY_MIRROR``, see ``mirror.py``) every Open
+Library question is answered from it instead: the same data, without the network or the wait.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from .. import isbn as isbnlib
 from ..config import Settings
 from ..db import now
 from ..models import Candidate
+from .mirror import Mirror
 
 log = logging.getLogger("bookstore.enrich")
 
@@ -51,6 +55,8 @@ class Lookup:
         # Google Books' anonymous quota is shared by every keyless client and is usually spent: use it
         # only with a key. A provider that answers 429/403 is left alone for the rest of the session.
         self.disabled: set[str] = set() if settings.google_books_api_key else {"googlebooks"}
+        self.mirror: Mirror | None = Mirror(settings.openlibrary_mirror) if settings.openlibrary_mirror else None
+        self.mirror_hits = 0
 
     def _enabled(self, provider: str) -> bool:
         return provider in self.settings.providers and provider not in self.disabled
@@ -102,6 +108,13 @@ class Lookup:
 
     def close(self) -> None:
         self.client.close()
+        if self.mirror is not None:
+            self.mirror.close()
+
+    def _from_mirror(self, rows: list) -> list[Candidate]:
+        assert self.mirror is not None
+        self.mirror_hits += 1
+        return [self.mirror.candidate(r) for r in rows]
 
     # -- the two questions ----------------------------------------------------------------------
     def by_isbn(self, isbn: str) -> list[Candidate]:
@@ -110,7 +123,11 @@ class Lookup:
         if not isbn13:
             return []
         out: list[Candidate] = []
-        if self._enabled("openlibrary"):
+        if self._enabled("openlibrary") and self.mirror is not None:
+            self.mirror_hits += 1
+            found = self.mirror.isbn_candidate(isbn13)
+            out += [found] if found else []
+        elif self._enabled("openlibrary"):
             out += self._openlibrary_isbn(isbn13)
         if self._enabled("googlebooks") and not out:
             out += self._google(f"isbn:{isbn13}", isbn13=isbn13)
@@ -122,7 +139,9 @@ class Lookup:
         if not title and not author:
             return []
         out: list[Candidate] = []
-        if self._enabled("openlibrary"):
+        if self._enabled("openlibrary") and self.mirror is not None:
+            out += self._from_mirror(self.mirror.search_works(title, author, limit=limit))
+        elif self._enabled("openlibrary"):
             params: dict[str, Any] = {"limit": limit, "fields": SEARCH_FIELDS}
             if title and author:
                 params.update(title=title, author=author)
@@ -139,6 +158,8 @@ class Lookup:
         text = text.strip()
         if not text or not self._enabled("openlibrary"):
             return []
+        if self.mirror is not None:
+            return self._from_mirror(self.mirror.general(text, limit=limit))
         return self._openlibrary_search({"q": text, "limit": limit, "fields": SEARCH_FIELDS})
 
     def by_author(self, author: str, *, limit: int = 25) -> list[Candidate]:
@@ -146,6 +167,8 @@ class Lookup:
         author = author.strip()
         if not author or not self._enabled("openlibrary"):
             return []
+        if self.mirror is not None:
+            return self._from_mirror(self.mirror.by_author(author, limit=limit))
         return self._openlibrary_search({"author": author, "limit": limit, "fields": SEARCH_FIELDS})
 
     # -- Open Library ---------------------------------------------------------------------------

@@ -17,8 +17,18 @@
 
 | Document | What it covers |
 | --- | --- |
+| [`docs/ai-and-graph.md`](ai-and-graph.md) | How every book becomes reachable by AI: the Neo4j graph of Open Library and the shop, embeddings for search by meaning, the MCP server for assistants, the app's Ask and related-books features, and local front covers. |
 | [`docs/architecture.md`](architecture.md) | The modules, the data model, the API conventions and the design decisions behind bookstore. |
+| [`docs/book-text.md`](book-text.md) | How a book's own pages come into bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private. |
 | [`docs/intake.md`](intake.md) | How a scanned book becomes a catalog entry: the scan sources, the matching passes and their scores, the review queue, and when stock is received. |
 | [`docs/legacy.md`](legacy.md) | Where bookstore came from: the inventory-card scripts in it-journey, how they were restored, and what their output taught the rebuild. |
+| [`docs/market-value.md`](market-value.md) | What the shop's books are worth on the open market: prices for every ISBN from Better World Books (through Open Library) and eBay, kept as history, and an estimated retail value for each book with its basis and confidence. |
+| [`docs/openlibrary-mirror.md`](openlibrary-mirror.md) | A local copy of Open Library, built from its monthly data dumps: every author, work, edition and ISBN, queried by the matcher and the enrichment instead of the web API. |
+
+### `tools/digitize/`
+
+| Document | What it covers |
+| --- | --- |
+| [`tools/digitize/README.md`](../tools/digitize/README.md) | Turn the scanned inventory-card PDF into enhanced page images and validated JSON, with OCR and a small vision LLM, on a GPU workstation. |
 
 <!-- AUTO:docs-index:end -->

@@ -32,9 +32,15 @@ scan sources ──► intake.record ──► intake.process ──► enrich (
 | `events` | The audit trail: every catalog and stock change, with a JSON detail |
 | `scans` | Intake: source, source reference (unique per source), the raw record, the parsed observation, status, candidates, confidence, note |
 | `lookup_cache` | Provider answers by request, with their fetch time |
+| `book_embeddings` | Each book's embedding (unit-length float32) with the model and a hash of the text it was made from (migration 3) |
+| `book_editions` | The editions a book's inventory card points to, ranked, each with its score and evidence; `probable` for the best when it is clear, `confirmed` once a person picks one (migration 2) |
 | `books_fts` | FTS5 index over title, subtitle, authors, publisher, subjects, tags, description and ISBN, rewritten per book by `catalog.reindex` |
+| `book_texts`, `book_pages`, `book_chapters`, `page_embeddings` | Text from inside the books, scanned with ocrmd: each document, its pages (ocrmd's Markdown and a plain version), chapters, copyright-page facts and page embeddings; `book_pages_fts` is kept in step by triggers (migration 4, [book-text.md](book-text.md)) |
+| `book_values.base_cents`, `book_values.total_cents` | The shop's base price on every book, and the base plus the estimated value; the total is a column SQLite computes (migration 8, [market-value.md](market-value.md#base-price-and-total)) |
+| `scan_rematches`, `book_rarity`, `books.edition_count` | A language model's reading of a card in review and its verdict; each book's signs of rarity with its score and level; how many editions Open Library knows of its work (migration 7, [intake.md](intake.md#a-second-opinion-on-the-review-queue), [market-value.md](market-value.md#signs-of-rarity)) |
+| `market_quotes`, `market_isbns`, `book_values` | The open market: every price a source gave for an ISBN (or a title search), as history; which ISBNs price which book and how each relates to it; and each book's estimated retail value with its basis, confidence and explanation (migration 5, [market-value.md](market-value.md)) |
 
-The schema version is `PRAGMA user_version`. `db.MIGRATIONS` is append-only, and `connect()` applies any migration a database has not seen.
+The schema version is `PRAGMA user_version`. `db.MIGRATIONS` is append-only, and `connect()` applies any migration a database has not seen. Migration 6 only adds an index, `scans(book_id, source)`: every listed book counts its inventory cards, and without the index each count read every card scan (a page of 100 books went from about 230 ms to 3 ms).
 
 ## API conventions
 

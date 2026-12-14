@@ -15,6 +15,7 @@ import asyncio
 import io
 import logging
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -23,6 +24,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
+from anyio import from_thread
 from fastapi import Depends, FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,21 +34,25 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, analytics, catalog, intake, inventory, organize, search, transfer
+from . import __version__, ai, analytics, booktext, catalog, intake, inventory, market, organize, rarity, search, transfer
 from . import isbn as isbnlib
+from .ai import AIUnavailable, Ollama
 from .catalog import CatalogError
 from .config import Settings, load_settings
+from .covers import Localizer
 from .db import connect, version
-from .enrich import Lookup
+from .enrich import Lookup, editions
 from .intake import IntakeError
 from .inventory import InventoryError
 from .models import Observation
 from .money import parse as parse_money
 from .organize import OrganizeError
+from .scan.cards import cards_of_book
 
 log = logging.getLogger("bookstore.api")
 STATIC = Path(__file__).parent / "web" / "static"
-ID_KEYS = {"id", "book_id", "copy_id", "scan_id", "parent_id", "location_id", "collection_id", "sale_id"}
+ID_KEYS = {"id", "book_id", "copy_id", "scan_id", "parent_id", "location_id", "collection_id", "sale_id", "text_id", "page_row_id"}
+MAX_EXPORT_BYTES = 64 * 1024 * 1024     # an ocrmd export of a whole book is a few MB
 
 
 class ApiError(Exception):
@@ -55,10 +61,51 @@ class ApiError(Exception):
         self.status, self.code, self.message, self.details = status, code, message, details or []
 
 
+_LOCAL_COVER = Localizer(None)
+
+
+class AskBody(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+
+
+class OcrmdProvenance(BaseModel):
+    """Where a page sent from ocrmd came from (its destination contract, envelope version 1)."""
+    model_config = {"extra": "allow"}
+    document: str = Field(min_length=1, max_length=200)
+    page: int = Field(ge=0, le=1_000_000)
+    page_id: str | None = Field(default=None, max_length=80)
+    page_label: str | None = Field(default=None, max_length=40)
+    status: str | None = Field(default=None, max_length=20)
+    agreement: float | None = None
+    context: dict[str, Any] | None = None
+
+
+class OcrmdDocument(BaseModel):
+    model_config = {"extra": "allow"}
+    slug: str = Field(min_length=1, max_length=200)
+    title: str | None = Field(default=None, max_length=500)
+    author: list[str] | str | None = None
+    year: int | str | None = None
+    isbn: str | None = Field(default=None, max_length=40)
+
+
+class OcrmdEnvelope(BaseModel):
+    """What ocrmd's ``send`` posts: the page's reconciled Markdown, its provenance, the document's
+    catalogue entry, and the options the operator chose."""
+    model_config = {"extra": "allow"}
+    ocrmd: int = Field(ge=1, le=1)
+    kind: str = Field(default="page", max_length=20)
+    text: str = Field(max_length=500_000)
+    provenance: OcrmdProvenance
+    document: OcrmdDocument
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
 def out(value: Any) -> Any:
-    """Ids become strings on the way out (UPS-BE-02)."""
+    """Ids become strings on the way out (UPS-BE-02); a cover kept locally is served from /covers/."""
     if isinstance(value, dict):
-        return {k: (str(v) if k in ID_KEYS and isinstance(v, int) else out(v)) for k, v in value.items()}
+        return {k: (str(v) if k in ID_KEYS and isinstance(v, int) else _LOCAL_COVER(v) if k == "cover_url" else out(v))
+                for k, v in value.items()}
     if isinstance(value, list):
         return [out(v) for v in value]
     return value
@@ -67,6 +114,30 @@ def out(value: Any) -> Any:
 def page(items: list[dict[str, Any]], limit: int, key: str = "id") -> dict[str, Any]:
     next_cursor = str(items[-1][key]) if len(items) == limit and items else None
     return {"items": out(items), "next_cursor": next_cursor}
+
+
+def book_filters(
+    q: str = Query("", description="Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) "
+                   "year:1900-1950 value:5-20 status:in_stock"),
+    author: str | None = None, subject: str | None = None,
+    tag: str | None = Query(None, description="A tag; the inventory cards' shelf sections are tags"),
+    location: str | None = Query(None, description="A shelf path: books with a copy there or below it"),
+    collection: str | None = None, publisher: str | None = None,
+    binding: search.Binding | None = Query(None, description="`unknown`: no binding recorded"),
+    year_from: int | None = Query(None, ge=0, le=9999, description="First published in or after"),
+    year_to: int | None = Query(None, ge=0, le=9999, description="First published in or before"),
+    value_from: int | None = Query(None, ge=0, description="Market value at least this, in cents (a value from similar books is none)"),
+    value_to: int | None = Query(None, ge=0, description="Market value at most this, in cents"),
+    in_stock: bool = False,
+    cover: bool | None = Query(None, description="`true`: with a cover image; `false`: without"),
+    priced: bool | None = Query(None, description="`true`: valued from market prices; `false`: not"),
+    rarity: search.Rarity | None = Query(None, description="`rare`, or `scarce` for rare and scarce: signs read from the market, "
+                                         "the editions and the card (not an appraisal)"),
+) -> search.Query:
+    """The filters shared by search and browse; a keyword parameter wins over the same prefix in ``q``."""
+    return search.parse(q, author=author, subject=subject, tag=tag, location=location, collection=collection, publisher=publisher,
+                        binding=binding, year_from=year_from, year_to=year_to, value_from=value_from, value_to=value_to,
+                        in_stock=in_stock or None, cover=cover, priced=priced, rarity=rarity)
 
 
 def _cursor(cursor: str | None) -> int:
@@ -185,6 +256,21 @@ class MergeIn(BaseModel):
 
 
 # -- the app ---------------------------------------------------------------------------------------
+class ThreadSideLock:
+    """The app's asyncio database lock, taken and released from a thread-pool worker, as often as needed:
+    for work in a worker thread that holds the database only between waits on the network
+    (``market.collect`` takes it to plan, then once per answer)."""
+
+    def __init__(self, lock: asyncio.Lock):
+        self.lock = lock
+
+    def __enter__(self) -> None:
+        from_thread.run(self.lock.acquire)
+
+    def __exit__(self, *_: object) -> None:
+        from_thread.run_sync(self.lock.release)
+
+
 class State:
     def __init__(self, settings: Settings, conn: sqlite3.Connection | None = None):
         self.settings = settings
@@ -194,6 +280,13 @@ class State:
         # thread-pool calls that can run on different threads, and a request waiting for the database
         # must wait in the event loop, not by holding one of the pool's worker threads.
         self.lock = asyncio.Lock()
+        self._ollama: Ollama | None = None
+
+    @property
+    def ollama(self) -> Ollama:
+        if self._ollama is None:
+            self._ollama = Ollama(self.settings)   # raises AIUnavailable when not configured
+        return self._ollama
 
 
 def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | None = None, lookup: Lookup | None = None) -> FastAPI:
@@ -207,6 +300,8 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
         yield
         state.lookup.close()
 
+    global _LOCAL_COVER
+    _LOCAL_COVER = Localizer(settings.covers_dir if settings.covers_dir and settings.covers_dir.is_dir() else None)
     app = FastAPI(title="bookstore", version=__version__, lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/v1/openapi.json", redoc_url=None)
     app.state.bookstore = state
     if settings.cors_origins:
@@ -248,6 +343,10 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
         return JSONResponse(status_code=status, content={"error": {
             "code": code, "message": message, "status": status, "details": details or [], "request_id": request_id, "retry_after": None,
         }})
+
+    @app.exception_handler(AIUnavailable)
+    async def ai_unavailable(request: Request, exc: AIUnavailable):
+        return _error(503, "ai.unavailable", str(exc), request_id=getattr(request.state, "request_id", None))
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
@@ -311,7 +410,50 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
     def get_book(book_id: str, conn: sqlite3.Connection = Depends(db)):
         book = _book(conn, book_id)
         book["copies"] = inventory.list_copies(conn, book_id=book["id"], limit=500)
+        book["editions"] = editions.editions_of(conn, book["id"])
+        book["cards"] = cards_of_book(conn, book["id"])
+        value = market.value_of(conn, book["id"])
+        book["value"] = {k: v for k, v in value.items() if k != "detail"} if value else None
+        book["rarity"] = rarity.rarity_of(conn, book["id"])
         return out(book)
+
+    @app.get(f"{v1}/books/{{book_id}}/market", tags=["market"])
+    def book_market(book_id: str, conn: sqlite3.Connection = Depends(db)):
+        """A book on the open market: its estimated retail value and how it was reached, the latest price from
+        each source for each ISBN behind it, the history of those prices, and the price on its inventory card."""
+        book = _book(conn, book_id)
+        return out(market.book_market(conn, book["id"]))
+
+    @app.post(f"{v1}/books/{{book_id}}/market", tags=["market"])
+    async def refresh_market(book_id: str):
+        """Ask the market sources about this book now (whatever was asked before), then value the catalog again."""
+        def work() -> dict[str, Any]:
+            held = ThreadSideLock(state.lock)
+            with held:
+                book = _book(state.conn, book_id)
+            source = market.Market(state.settings, client=state.lookup.client)
+            if not source.sources:
+                raise ApiError(409, "market.unavailable", "; ".join(source.unavailable()) or "no market source is configured")
+            result = market.collect(state.conn, source, book_ids=[book["id"]], mirror=state.lookup.mirror, refresh=True, lock=held)
+            with held:
+                return {**result, "market": market.book_market(state.conn, book["id"])}
+
+        return out(await run_in_threadpool(work))
+
+    @app.get(f"{v1}/market", tags=["market"])
+    def market_summary(limit: int = Query(20, ge=1, le=200), conn: sqlite3.Connection = Depends(db)):
+        """The catalog on the open market: books valued and on what basis, the total and median value, what each
+        source priced, and the `limit` books worth most."""
+        return out(market.summary(conn, top=limit))
+
+    @app.post(f"{v1}/books/{{book_id}}/editions/{{edition_id}}/confirm", tags=["books"])
+    def confirm_edition(book_id: str, edition_id: str, conn: sqlite3.Connection = Depends(db)):
+        """A person confirms one of the book's ranked editions: it becomes the book's ISBN, publisher and year."""
+        book = _book(conn, book_id)
+        if not re.fullmatch(r"OL\d+M", edition_id):
+            raise ApiError(422, "request.invalid", "an edition id looks like OL123M")
+        editions.confirm_edition(conn, book["id"], edition_id)
+        return get_book(str(book["id"]), conn)
 
     @app.patch(f"{v1}/books/{{book_id}}", tags=["books"])
     def patch_book(book_id: str, body: BookPatch, conn: sqlite3.Connection = Depends(db)):
@@ -359,13 +501,18 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
     # -- search ----------------------------------------------------------------------------------
     @app.get(f"{v1}/search", tags=["search"])
     def search_books(
-        q: str = "", author: str | None = None, subject: str | None = None, tag: str | None = None,
-        location: str | None = None, collection: str | None = None, in_stock: bool = False,
+        query: search.Query = Depends(book_filters),
+        sort: search.Sort | None = Query(None, description="Default: `relevance` with words, `value` with a value filter, else `title`"),
+        order: search.Order | None = Query(None, description="Default: `desc` for `value` and `added`, else `asc`; "
+                                           "`relevance` is always best first. Books without the sort's field come last"),
+        group: search.Group | None = Query(None, description="List the books in groups, in group order; under `author` and `section` "
+                                           "a book is listed once per author or section. The first page carries `groups` with their counts"),
         limit: int = Query(25, ge=1, le=100), cursor: str | None = None, conn: sqlite3.Connection = Depends(db),
     ):
-        # Results are ranked by relevance, so the cursor is an opaque offset rather than a key.
+        """The catalog's books, matched, filtered, sorted and grouped: Search and Browse both list from here."""
+        # Ranked by relevance or by a chosen sort, and grouped: the cursor is an opaque offset rather than a key.
         offset = _cursor(cursor)
-        query = search.parse(q, author=author, subject=subject, tag=tag, location=location, collection=collection, in_stock=in_stock or None)
+        query.sort, query.order, query.group = sort, order, group
         query.limit, query.offset = limit, offset
         result = search.search(conn, query)
         more = offset + len(result["items"]) < result["total"] and not result["fuzzy"]
@@ -440,6 +587,19 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
     def get_scan(scan_id: str, conn: sqlite3.Connection = Depends(db)):
         return out(intake.get_scan(conn, _scan_id(scan_id)))
 
+    @app.get(f"{v1}/scans/{{scan_id}}/image", tags=["scans"], response_class=FileResponse)
+    def card_image(scan_id: str, conn: sqlite3.Connection = Depends(db)):
+        """The page image of a digitized inventory card (needs BOOKSTORE_CARD_IMAGES)."""
+        scan = intake.get_scan(conn, _scan_id(scan_id))
+        name = (scan.get("raw") or {}).get("image") if isinstance(scan.get("raw"), dict) else None
+        root = settings.card_images
+        if not name or root is None:
+            raise ApiError(404, "resource.not_found", f"scan {scan_id} has no card image here")
+        path = (root / name).resolve()
+        if not path.is_relative_to(root.resolve()) or not path.is_file() or path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            raise ApiError(404, "resource.not_found", f"scan {scan_id} has no card image here")
+        return FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+
     @app.post(f"{v1}/scans/{{scan_id}}/accept", tags=["scans"])
     def accept_scan(scan_id: str, body: AcceptIn, conn: sqlite3.Connection = Depends(db)):
         manual = {k: v for k, v in {"title": body.title, "authors": body.authors, "isbn": isbnlib.normalize(body.isbn) if body.isbn else None}.items() if v}
@@ -503,6 +663,161 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
     @app.get(f"{v1}/locations", tags=["organize"])
     def locations(conn: sqlite3.Connection = Depends(db)):
         return {"items": out(organize.locations(conn))}
+
+    @app.get(f"{v1}/search/semantic", tags=["search"])
+    def semantic(q: str = Query(..., min_length=2, max_length=500), limit: int = Query(20, ge=1, le=100),
+                 conn: sqlite3.Connection = Depends(db)):
+        """Books by meaning: the query's embedding against every book's (needs BOOKSTORE_OLLAMA_URL and `bookstore embed`)."""
+        return {"items": out(ai.semantic_search(conn, state.ollama, q, limit=limit)), "query": q, "model": settings.embed_model}
+
+    @app.get(f"{v1}/books/{{book_id}}/related", tags=["search"])
+    def related(book_id: str, limit: int = Query(8, ge=1, le=50), conn: sqlite3.Connection = Depends(db)):
+        """Books in the shop near this one: shared authors, subjects and shelves, and close embeddings."""
+        book = _book(conn, book_id)
+        return {"items": out(ai.related(conn, book["id"], limit=limit, model=settings.embed_model))}
+
+    @app.post(f"{v1}/ask", tags=["search"])
+    def ask(body: AskBody, conn: sqlite3.Connection = Depends(db)):
+        """A question answered from the catalog by the local chat model, citing the books it used."""
+        result = ai.ask(conn, state.ollama, body.question)
+        return {**result, "books": out(result["books"])}
+
+    # -- text from inside the books (scanned with ocrmd) -------------------------------------------
+    def _text_error(exc: booktext.BookTextError) -> ApiError:
+        details = [{"field": "book", "message": f"book {c['id']}: {c['title']} (likeness {c['score']})"} for c in exc.candidates]
+        return ApiError(422, "text.which_book" if exc.candidates else "text.invalid", str(exc), details)
+
+    def _rerank(conn: sqlite3.Connection, book_id: int) -> dict[str, Any] | None:
+        """A copyright page is edition evidence: rank the book's editions again when the mirror is here."""
+        if state.lookup.mirror is None:
+            return None
+        return editions.enrich_book(conn, state.lookup.mirror, book_id)
+
+    @app.get(f"{v1}/books/{{book_id}}/text", tags=["text"])
+    def book_text(book_id: str, conn: sqlite3.Connection = Depends(db)):
+        """What is known from inside a book: each scanned document, its chapters, its copyright page."""
+        book = _book(conn, book_id)
+        return out(booktext.contents(conn, book["id"]))
+
+    @app.get(f"{v1}/books/{{book_id}}/pages", tags=["text"])
+    def book_pages(book_id: str, start: int | None = Query(None, ge=0), end: int | None = Query(None, ge=0),
+                   chapter: int | None = Query(None, ge=0, description="A chapter's ordinal (0 is the front matter, when there is one)"),
+                   text: str | None = Query(None, description="Which scanned document (text_id), when a book has several"),
+                   limit: int = Query(booktext.MAX_PAGES_READ, ge=1, le=booktext.MAX_PAGES_READ),
+                   conn: sqlite3.Connection = Depends(db)):
+        """A run of a book's pages as plain text, at most 20 at a time; `more_from` says where the next run starts."""
+        book = _book(conn, book_id)
+        try:
+            return out(booktext.read_pages(conn, book["id"], start=start, end=end, chapter=chapter,
+                                           text_id=int(text) if text and text.isdigit() else None, limit=limit))
+        except booktext.BookTextError as exc:
+            raise ApiError(404, "resource.not_found", str(exc)) from exc
+
+    @app.post(f"{v1}/books/{{book_id}}/text", status_code=201, tags=["text"])
+    async def import_text(book_id: str, export: UploadFile = File(..., description="An ocrmd export: `ocrmd export --format json` or `jsonl`")):
+        """Attach a book's scanned pages from an ocrmd export, replacing an earlier import of the same document."""
+        data = await export.read(MAX_EXPORT_BYTES + 1)
+        if len(data) > MAX_EXPORT_BYTES:
+            raise ApiError(413, "text.too_large", "the export is larger than 64 MB")
+
+        def parse() -> booktext.Document:
+            try:
+                return booktext.parse_export(data.decode("utf-8"), export.filename or "")
+            except UnicodeDecodeError as exc:
+                raise ApiError(422, "text.invalid", "the export is not UTF-8 text") from exc
+            except booktext.BookTextError as exc:
+                raise _text_error(exc) from exc
+
+        def attach(doc: booktext.Document) -> dict[str, Any]:
+            book = _book(state.conn, book_id)
+            try:
+                result = booktext.attach(state.conn, book["id"], doc)
+            except booktext.BookTextError as exc:
+                raise _text_error(exc) from exc
+            ranked = _rerank(state.conn, book["id"])
+            return {**result, "probable_isbn": (ranked or {}).get("probable_isbn")}
+
+        doc = await run_in_threadpool(parse)   # parsing needs no database: it runs outside the lock
+        async with state.lock:
+            return out(await run_in_threadpool(attach, doc))
+
+    @app.delete(f"{v1}/books/{{book_id}}/text/{{document}}", status_code=204, tags=["text"])
+    def remove_text(book_id: str, document: str, conn: sqlite3.Connection = Depends(db)):
+        book = _book(conn, book_id)
+        try:
+            booktext.detach(conn, book["id"], document)
+        except booktext.BookTextError as exc:
+            raise ApiError(404, "resource.not_found", str(exc)) from exc
+        return Response(status_code=204)
+
+    @app.get(f"{v1}/search/inside", tags=["search"])
+    def search_inside(q: str = Query(..., min_length=2, max_length=500), book: str | None = Query(None),
+                      mode: str = Query("words", pattern="^(words|meaning)$"), limit: int = Query(20, ge=1, le=100),
+                      cursor: str | None = None, conn: sqlite3.Connection = Depends(db)):
+        """Pages inside the books: every word (as a prefix), or by meaning (needs `bookstore embed`). Snippets
+        mark matched words with U+0002 and U+0003."""
+        book_id = _book(conn, book)["id"] if book else None
+        if mode == "meaning":
+            return {"items": out(ai.semantic_inside(conn, state.ollama, q, limit=limit, book_id=book_id)), "next_cursor": None,
+                    "model": settings.embed_model}
+        offset = int(cursor) if cursor and cursor.isdigit() else 0
+        return out(booktext.search_inside(conn, q, book_id=book_id, limit=limit, offset=offset))
+
+    @app.get(f"{v1}/integrations/ocrmd", tags=["integrations"])
+    def ocrmd_descriptor():
+        """ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml and a
+        page's Send button files it under a book here."""
+        return {"ocrmd_sink": 1, "name": "bookstore",
+                "description": "File this page as text from inside one of the shop's books (a copyright page becomes edition evidence)",
+                "accepts": ["page"],
+                "options": [
+                    {"key": "book", "label": "Book id", "type": "integer", "help": "The bookstore book this page is from"},
+                    {"key": "isbn", "label": "or its ISBN", "type": "string", "help": "Used when no book id is given"},
+                ]}
+
+    @app.post(f"{v1}/integrations/ocrmd", tags=["integrations"])
+    def ocrmd_receive(body: OcrmdEnvelope, conn: sqlite3.Connection = Depends(db)):
+        """A page from ocrmd's Send: stored under the book the options (or the document's ISBN, or an earlier
+        import of the same document) name; a copyright page re-ranks the book's editions."""
+        if body.kind != "page":
+            raise ApiError(422, "text.invalid", "bookstore takes whole pages, not regions")
+        prov, docmeta = body.provenance, body.document.model_dump()
+        context = prov.context or (body.model_extra or {}).get("context") or {}
+        page = booktext.page_record(prov.page, page_id=prov.page_id, label=prov.page_label, status=prov.status, context=context,
+                              agreement=prov.agreement, kind=None, markdown=body.text)
+        opts = body.options or {}
+        raw_book = opts.get("book")
+        try:
+            book_id = booktext.resolve_book(conn, booktext.Document(body.document.slug, docmeta),
+                                            book_id=int(raw_book) if str(raw_book or "").strip().isdigit() else None,
+                                            isbn=str(opts["isbn"]) if opts.get("isbn") else None)
+            result = booktext.add_page(conn, book_id, body.document.slug, docmeta, page)
+        except booktext.BookTextError as exc:
+            raise _text_error(exc) from exc
+        ranked = _rerank(conn, book_id) if result.get("role") == "copyright" and result["status"] != "unchanged" else None
+        title = (catalog.get_book(conn, book_id) or {}).get("title")
+        where = f"page {prov.page}" + (f" (p. {prov.page_label})" if prov.page_label else "")
+        warnings = []
+        if page["status"] not in booktext.TRUSTED:
+            warnings.append(f"the page is {page['status']}: it is searchable now, but nothing on it counts as edition evidence "
+                            f"until OCR and the model agree on it (ocrmd verify)")
+        if page["unresolved"]:
+            warnings.append(f"{page['unresolved']} disagreement(s) are unresolved; their text is kept but not trusted")
+        detail = ", ".join(x for x in (
+            "copyright page" if result.get("role") == "copyright" else None,
+            f"ISBN printed: {', '.join(result.get('printed_isbns') or [])}" if result.get("printed_isbns") else None,
+            f"probable edition ISBN {ranked['probable_isbn']}" if ranked and ranked.get("probable_isbn") else None) if x)
+        return {"summary": f"{where} {result['status']} under book {book_id}: {title}",
+                "items": [{"id": f"book-{book_id}-page-{prov.page}", "title": title, "detail": detail, "status": result["status"]}],
+                "warnings": warnings, "book_id": str(book_id)}
+
+    @app.get(f"{v1}/browse", tags=["search"])
+    def browse(query: search.Query = Depends(book_filters), conn: sqlite3.Connection = Depends(db),
+               limit: int = Query(60, ge=1, le=500, description="Values per facet, most books first")):
+        """The catalog's facets with book counts, among the books the filters leave (the whole catalog with none):
+        sections, subjects, authors, publishers, decades, collections, bindings, market-value bands, and how many
+        books are in stock, have a cover and were priced by the market."""
+        return search.facets(conn, query, limit=limit)
 
     @app.get(f"{v1}/tags", tags=["organize"])
     def tags(conn: sqlite3.Connection = Depends(db)):
@@ -585,6 +900,8 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
 
     # -- the web app -----------------------------------------------------------------------------
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    if settings.covers_dir and settings.covers_dir.is_dir():
+        app.mount("/covers", StaticFiles(directory=settings.covers_dir), name="covers")
 
     @app.get("/", include_in_schema=False)
     def index():

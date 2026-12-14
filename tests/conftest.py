@@ -4,6 +4,7 @@ MockTransport, so the real request building and response parsing still run."""
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
@@ -17,6 +18,18 @@ from bookstore.enrich import Lookup
 
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY = ROOT / "legacy"
+SETTINGS_ENV = ("GOOGLE_BOOKS_API_KEY", "NEO4J_PASSWORD", "LOG_LEVEL", "LOG_FORMAT")   # read by load_settings, beside BOOKSTORE_*
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_settings(monkeypatch, tmp_path):
+    """A shell's BOOKSTORE_* and a checkout's .env configure a real shop (its database, the local Open Library,
+    Ollama), so no test may see them: each runs without them, in its own folder. A test that needs a setting
+    passes it."""
+    for key in list(os.environ):
+        if key.startswith("BOOKSTORE_") or key in SETTINGS_ENV:
+            monkeypatch.delenv(key)
+    monkeypatch.chdir(tmp_path)
 
 
 def ol_doc(title: str, authors: list[str], key: str, *, year: int | None = None, editions: int = 10, subjects: list[str] | None = None) -> dict[str, Any]:
@@ -34,13 +47,31 @@ def ol_edition(isbn13: str, title: str, authors: list[str], *, year: str = "2003
 
 
 class FakeWeb:
-    """A tiny Open Library: editions by ISBN, works searchable by title / author / free text."""
+    """A tiny Open Library: editions by ISBN, works searchable by title / author / free text, and its
+    price lookup (Better World Books' offers); and a tiny eBay Browse API (a token, a listing search)."""
 
     def __init__(self) -> None:
         self.editions: dict[str, dict[str, Any]] = {}
         self.works: list[dict[str, Any]] = []
         self.calls: list[str] = []
         self.fail_with: int | None = None
+        self.prices: dict[str, dict[str, Any]] = {}          # ISBN -> Open Library's /prices.json answer
+        self.listings: dict[str, list[dict[str, Any]]] = {}  # eBay search text -> item summaries
+        self.tokens = 0
+
+    def offer(self, isbn13: str, *, used: str | None = None, used_qty: int = 0, new: str | None = None, new_qty: int = 0,
+              market: str | None = None) -> None:
+        """Better World Books' offer for an ISBN, as Open Library's price lookup gives it."""
+        self.prices[isbn13] = {"amazon": {}, "betterworldbooks": {
+            "url": f"http://www.anrdoezrs.net/links/8196539/type/dlg/http://www.betterworldbooks.com/-id-{isbn13}", "isbn": isbn13,
+            "market_price": f"${market}" if market else None, "price": f"${used} (used)" if used else None, "price_amt": used,
+            "qlt": "used" if used else None, "new_price": new or "0.00", "new_qty": new_qty, "used_price": used or "0.00", "used_qty": used_qty}}
+
+    def listing(self, query: str, price: str, *, condition_id: str = "3000", title: str = "A listed book") -> None:
+        self.listings.setdefault(query, []).append({
+            "itemId": f"v1|{len(self.listings[query])}|0", "title": title, "price": {"value": price, "currency": "USD"},
+            "condition": "New" if condition_id == "1000" else "Used", "conditionId": condition_id,
+            "itemWebUrl": "https://www.ebay.com/itm/1"})
 
     def edition(self, isbn13: str, title: str, authors: list[str], **kw: Any) -> None:
         self.editions.update(ol_edition(isbn13, title, authors, **kw))
@@ -53,6 +84,19 @@ class FakeWeb:
         if self.fail_with:
             return httpx.Response(self.fail_with, json={"error": "nope"})
         params = dict(request.url.params)
+        if request.url.path == "/prices.json":
+            isbn13 = params["isbn"]
+            return httpx.Response(200, json=self.prices.get(isbn13) or {"amazon": {}, "betterworldbooks": {
+                "isbn": isbn13, "market_price": None, "price": None, "new_price": "0.00", "new_qty": 0, "used_price": "0.00", "used_qty": 0}})
+        if request.url.path == "/identity/v1/oauth2/token":
+            self.tokens += 1
+            assert request.headers["Authorization"].startswith("Basic ") and b"client_credentials" in request.content
+            return httpx.Response(200, json={"access_token": "fake-token", "expires_in": 7200, "token_type": "Application Access Token"})
+        if request.url.path == "/buy/browse/v1/item_summary/search":
+            if request.headers.get("Authorization") != "Bearer fake-token":
+                return httpx.Response(401, json={"errors": [{"message": "Invalid access token"}]})
+            items = self.listings.get(params["q"], [])
+            return httpx.Response(200, json={"total": len(items), "limit": 50, "itemSummaries": items} if items else {"total": 0, "limit": 50})
         if request.url.path == "/api/books":
             key = params["bibkeys"]
             return httpx.Response(200, json={key: self.editions[key]} if key in self.editions else {})

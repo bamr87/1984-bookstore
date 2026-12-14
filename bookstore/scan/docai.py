@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .. import isbn as isbnlib
-from ..models import Observation
+from ..models import CARD_YEARS, Observation
 from ..text import fold, person_name
 from .card import parse_card, repair_title
 
@@ -55,6 +55,7 @@ def parse_document(data: dict[str, Any], source_ref: str | None = None, *, recei
         price_cents=card.price_cents,
         quantity=card.quantity,
         receive=(card.quantity or 1) if receive else 0,
+        published_by=CARD_YEARS[1],   # a 1978-84 inventory card
         notes=notes + ([f"date {card.date}"] if card.date else []) + ([f"mark {card.percent}"] if card.percent else []),
         raw={
             "text": text,

@@ -8,6 +8,9 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      # in the volume whatever .env says: a .env written for running natively names a path relative to the checkout
+      BOOKSTORE_DB: /data/bookstore.db
     volumes:
       - bookstore-data:/data
     labels:

@@ -45,3 +45,34 @@ def test_legacy_import(tmp_path):
     assert "recorded 3508 new scan(s)" in result.output
     again = run(tmp_path, "import", "legacy", str(LEGACY / "verified_output.csv"))
     assert "0 new" in again.output and "3508 already known" in again.output
+
+
+def test_mirror_cards_and_enrich_commands(tmp_path):
+    import json
+
+    from .test_cards_enrich import AUSTEN, DRYDEN
+    from .test_mirror import PENGUIN_MP, write_dumps
+
+    dumps = write_dumps(tmp_path / "dumps")
+    built = runner.invoke(app, ["mirror", "build", str(dumps), "--out", str(tmp_path / "ol.sqlite"), "--jobs", "1"])
+    assert built.exit_code == 0 and "BOOKSTORE_OPENLIBRARY_MIRROR=" in built.output, built.output
+    env = {"BOOKSTORE_OPENLIBRARY_MIRROR": str(tmp_path / "ol.sqlite")}
+
+    def go(*args):
+        result = runner.invoke(app, ["--db", str(tmp_path / "shop.db"), "--offline", *args], env=env)
+        assert result.exit_code == 0, result.output
+        return result.output
+
+    assert "2026-11-30" in go("mirror", "info")
+    assert "OL10W" in go("mirror", "search", "mansfield park", "--author", "Austen, Jane")
+    assert "Penguin Books" in go("mirror", "isbn", PENGUIN_MP)
+
+    cards = tmp_path / "cards" / "json"
+    cards.mkdir(parents=True)
+    for data in (AUSTEN, DRYDEN, {"page": 1500, "status": "blank", "card": None}):
+        (cards / f"page-{data['page']:04d}.json").write_text(json.dumps(data))
+    imported = go("import", "cards", str(tmp_path / "cards"), "--process")
+    assert "recorded 2 new scan(s)" in imported and "1 blank page(s) skipped" in imported and "2 accepted" in imported
+    assert "2 with a probable edition, 2 of them with its ISBN" in go("enrich", "--cards-only")
+    shown = go("show", "1")
+    assert "card p.2379" in shown and "probable" in shown and "9780140430165" in shown
