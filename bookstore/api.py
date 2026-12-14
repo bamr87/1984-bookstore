@@ -34,7 +34,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, ai, analytics, booktext, catalog, intake, inventory, market, organize, rarity, search, transfer
+from . import NAME, SLUG, __version__, ai, analytics, booktext, catalog, intake, inventory, market, organize, rarity, search, transfer
 from . import isbn as isbnlib
 from .ai import AIUnavailable, Ollama
 from .catalog import CatalogError
@@ -302,7 +302,7 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
 
     global _LOCAL_COVER
     _LOCAL_COVER = Localizer(settings.covers_dir if settings.covers_dir and settings.covers_dir.is_dir() else None)
-    app = FastAPI(title="bookstore", version=__version__, lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/v1/openapi.json", redoc_url=None)
+    app = FastAPI(title=NAME, version=__version__, lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/v1/openapi.json", redoc_url=None)
     app.state.bookstore = state
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_methods=["*"], allow_headers=["*"])
@@ -386,7 +386,7 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
 
     @app.get("/version", tags=["ops"])
     def version_info():
-        return {"name": "bookstore", "version": __version__, "commit": os.environ.get("GIT_SHA"), "built_at": os.environ.get("BUILT_AT")}
+        return {"name": SLUG, "version": __version__, "commit": os.environ.get("GIT_SHA"), "built_at": os.environ.get("BUILT_AT")}
 
     v1 = "/api/v1"
 
@@ -767,11 +767,11 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
     def ocrmd_descriptor():
         """ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml and a
         page's Send button files it under a book here."""
-        return {"ocrmd_sink": 1, "name": "bookstore",
+        return {"ocrmd_sink": 1, "name": NAME,
                 "description": "File this page as text from inside one of the shop's books (a copyright page becomes edition evidence)",
                 "accepts": ["page"],
                 "options": [
-                    {"key": "book", "label": "Book id", "type": "integer", "help": "The bookstore book this page is from"},
+                    {"key": "book", "label": "Book id", "type": "integer", "help": f"The book this page is from (its id in {NAME})"},
                     {"key": "isbn", "label": "or its ISBN", "type": "string", "help": "Used when no book id is given"},
                 ]}
 
@@ -780,7 +780,7 @@ def create_app(settings: Settings | None = None, *, conn: sqlite3.Connection | N
         """A page from ocrmd's Send: stored under the book the options (or the document's ISBN, or an earlier
         import of the same document) name; a copyright page re-ranks the book's editions."""
         if body.kind != "page":
-            raise ApiError(422, "text.invalid", "bookstore takes whole pages, not regions")
+            raise ApiError(422, "text.invalid", f"{NAME} takes whole pages, not regions")
         prov, docmeta = body.provenance, body.document.model_dump()
         context = prov.context or (body.model_extra or {}).get("context") or {}
         page = booktext.page_record(prov.page, page_id=prov.page_id, label=prov.page_label, status=prov.status, context=context,

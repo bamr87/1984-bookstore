@@ -1,6 +1,6 @@
 # The 2023 pipeline
 
-> Where bookstore came from: the inventory-card scripts in it-journey, how they were restored, and what their output taught the rebuild.
+> Where 1984 Bookstore came from: the inventory-card scripts in it-journey, how they were restored, and what their output taught the rebuild.
 
 ## History
 

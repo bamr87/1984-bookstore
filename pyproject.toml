@@ -1,12 +1,12 @@
 [project]
-name = "bookstore"
+name = "1984-bookstore"   # the distribution; the package and the commands stay `bookstore` (a Python name cannot start with a digit)
 version = "0.1.0"
-description = "A bookstore platform: scan, catalog, track, search, organize and analyze a stock of books"
+description = "1984 Bookstore: scan, catalog, track, search, organize and analyze a stock of books, back from the memory hole"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "bamr87" }]
-keywords = ["bookstore", "inventory", "isbn", "catalog", "open-library", "barcode"]
+keywords = ["bookstore", "1984", "inventory", "isbn", "catalog", "open-library", "barcode"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Framework :: FastAPI",
@@ -30,8 +30,8 @@ mcp = ["mcp>=1.6", "neo4j>=5.20"]          # the MCP server for AI tools
 dev = ["pytest>=8", "ruff>=0.5", "zxing-cpp>=2.2", "pillow>=10", "mcp>=1.6"]
 
 [project.urls]
-Homepage = "https://github.com/bamr87/bookstore"
-Changelog = "https://github.com/bamr87/bookstore/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/bamr87/1984-bookstore"
+Changelog = "https://github.com/bamr87/1984-bookstore/blob/main/CHANGELOG.md"
 
 [project.scripts]
 bookstore = "bookstore.cli:app"

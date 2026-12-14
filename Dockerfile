@@ -1,4 +1,4 @@
-# bookstore: the web app and API. The database lives in /data (mount a volume there).
+# 1984 Bookstore: the web app and API. The database lives in /data (mount a volume there).
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \

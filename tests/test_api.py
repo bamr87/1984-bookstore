@@ -17,7 +17,7 @@ def test_ops_endpoints_and_headers(client):
     assert health.json() == {"status": "ok"}
     assert health.headers["x-request-id"] == "abc123" and health.headers["x-app-version"]
     assert client.get("/readyz").json()["checks"]["db"] == "ok"
-    assert client.get("/version").json()["name"] == "bookstore"
+    assert client.get("/version").json()["name"] == "1984-bookstore"
     page = client.get("/")
     assert page.status_code == 200 and "default-src 'self'" in page.headers["content-security-policy"]
     assert page.headers["x-frame-options"] == "DENY"

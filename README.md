@@ -1,12 +1,16 @@
-# bookstore
+# 1984 Bookstore
 
-> Scan, catalog, track, search, organize and analyze a bookstore's stock: barcode and inventory-card intake, Open Library matching with a review queue, a web app and an API.
+> Back from the memory hole: scan, catalog, track, search, organize and analyze a bookstore's stock, with barcode and inventory-card intake, Open Library matching with a review queue, a web app and an API.
 
-[![CI](https://github.com/bamr87/bookstore/actions/workflows/ci.yml/badge.svg)](https://github.com/bamr87/bookstore/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/bamr87/1984-bookstore/actions/workflows/ci.yml/badge.svg)](https://github.com/bamr87/1984-bookstore/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.svg"><img alt="1984 Bookstore" src="docs/brand/wordmark-light.svg" width="440"></picture>
 
 ## Overview
 
-bookstore runs a shop's stock of books from the counter to the report. Every book that comes in gets scanned, whether as a barcode, a photo, a typed ISBN, a spreadsheet row or a scanned inventory card. Each scan is matched against Open Library, and a certain match is catalogued straight away. An uncertain match waits in a review queue with its ranked candidates, and someone picks the right one. Once a book is catalogued, its physical copies are tracked with a SKU, condition, price, cost and shelf, from receipt to sale. Every movement is logged, and the stock can be searched, organized and analyzed.
+In 1984 the shop's typed records stopped and its books went into storage. 1984 Bookstore brings them back onto the market: its 3,483 inventory cards, typed from 1978 to 1984, are read, matched and valued one by one. The name plays off Orwell's *Nineteen Eighty-Four*, where the Ministry of Truth sent its records down the memory hole; here the records survived and bring the books back. [docs/brand.md](docs/brand.md) has the name, the voice, the colours and the marks.
+
+It runs a shop's stock of books from the counter to the report. Every book that comes in gets scanned, whether as a barcode, a photo, a typed ISBN, a spreadsheet row or a scanned inventory card. Each scan is matched against Open Library, and a certain match is catalogued straight away. An uncertain match waits in a review queue with its ranked candidates, and someone picks the right one. Once a book is catalogued, its physical copies are tracked with a SKU, condition, price, cost and shelf, from receipt to sale. Every movement is logged, and the stock can be searched, organized and analyzed.
 
 It began in 2023 as three scripts in [it-journey](https://github.com/bamr87/it-journey) that turned photographed inventory cards (Google Document AI output) into a CSV of titles, authors and ISBNs. Those scripts and their data are kept in [`legacy/`](legacy/) with their original commit. Studying their output showed what a platform has to get right: cut-off titles, swapped title and author fields, and ISBNs guessed from the first search hit. [docs/legacy.md](docs/legacy.md) has the full account.
 

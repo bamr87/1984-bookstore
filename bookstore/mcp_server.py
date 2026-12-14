@@ -21,15 +21,15 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from . import __version__, ai, booktext, catalog, market, rarity, search
+from . import NAME, SLUG, __version__, ai, booktext, catalog, market, rarity, search
 from . import isbn as isbnlib
 from .config import Settings, load_settings
 from .enrich import editions as editions_mod
 from .enrich.mirror import Mirror
 from .scan.cards import cards_of_book
 
-INSTRUCTIONS = """Tools over a complete local copy of Open Library (every author, work, edition and ISBN) and a used
-bookstore's catalog, which was digitized from its 1978-84 typewritten inventory cards.
+INSTRUCTIONS = """Tools over a complete local copy of Open Library (every author, work, edition and ISBN) and the catalog
+of 1984 Bookstore, a used bookshop whose stock was digitized from its 1978-84 typewritten inventory cards.
 - Find books: search_books (title/author/words), book_by_isbn, semantic_search (by meaning).
 - Go deeper: work_details, work_editions, author_works, related_works, graph_query (read-only Cypher).
 - The shop: shop_search, shop_book (with its inventory card and probable editions), ask_shop.
@@ -311,7 +311,7 @@ def build_server(settings: Settings | None = None):
     from mcp.types import ToolAnnotations
 
     tools = Tools(settings or load_settings())
-    server = MCPServer("bookstore", instructions=INSTRUCTIONS, version=__version__)
+    server = MCPServer(SLUG, title=NAME, instructions=INSTRUCTIONS, version=__version__, website_url="https://github.com/bamr87/1984-bookstore")
     ro = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
     expected = _expected_errors()
     register = server.tool
