@@ -112,3 +112,15 @@ def test_concurrent_requests_share_the_database_lock(conn, settings, library, lo
         return [r.status_code for r in responses]
 
     assert set(asyncio.run(burst())) == {200}
+
+
+def test_concurrent_requests_do_not_wedge_the_database_lock(client):
+    """FastAPI may run a sync dependency's setup and teardown on different threads: a thread-owned lock
+    (RLock) then fails to release and blocks every later request. A browser fires several at once."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    paths = ["/api/v1/search?q=austen", "/api/v1/browse", "/api/v1/analytics/summary", "/api/v1/tags", "/api/v1/scans?status=review"] * 8
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(lambda p: client.get(p).status_code, paths))
+    assert codes == [200] * len(paths)
+    assert client.get("/api/v1/browse").status_code == 200

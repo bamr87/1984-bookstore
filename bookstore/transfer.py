@@ -13,7 +13,7 @@ from typing import IO, Any, Iterator
 
 from . import isbn as isbnlib
 from .catalog import authors_of, subjects_of, tags_of
-from .models import Observation
+from .models import CARD_YEARS, Observation
 from .money import parse as parse_money
 
 # Column names people use, folded to the Observation field they mean.
@@ -94,6 +94,7 @@ def legacy_observations(path: str | Path) -> Iterator[tuple[int, Observation | E
                 source="legacy",
                 source_ref=ref,
                 isbn_hint=hint,
+                published_by=CARD_YEARS[1],   # the 2023 reading of the 1978-84 inventory cards
                 title=(row.get("title") or "").strip() or None,
                 authors=[author] if author else [],
                 raw=dict(row),
@@ -106,7 +107,8 @@ def legacy_observations(path: str | Path) -> Iterator[tuple[int, Observation | E
 
 
 BOOK_FIELDS = ["id", "isbn13", "isbn10", "title", "subtitle", "authors", "publisher", "published_year", "pages", "language",
-               "binding", "subjects", "tags", "in_stock", "verified", "source", "work_key", "cover_url"]
+               "binding", "subjects", "tags", "in_stock", "verified", "source", "work_key", "cover_url",
+               "estimated_value", "value_basis", "value_confidence", "base_price", "total", "rarity", "rarity_score"]
 COPY_FIELDS = ["sku", "book_id", "isbn13", "title", "authors", "condition", "status", "location", "price", "cost", "acquired_at", "sold_at", "notes"]
 
 
@@ -118,12 +120,19 @@ def export_books(conn: sqlite3.Connection, handle: IO[str]) -> int:
     writer = csv.DictWriter(handle, fieldnames=BOOK_FIELDS)
     writer.writeheader()
     count = 0
-    for row in conn.execute("SELECT b.*, (SELECT COUNT(*) FROM copies c WHERE c.book_id = b.id AND c.status = 'in_stock') AS in_stock FROM books b ORDER BY b.sort_title"):
+    for row in conn.execute("SELECT b.*, (SELECT COUNT(*) FROM copies c WHERE c.book_id = b.id AND c.status = 'in_stock') AS in_stock, "
+                            "v.value_cents, v.basis AS value_basis, v.confidence AS value_confidence, v.base_cents, v.total_cents, "
+                            "r.level AS rarity, r.score AS rarity_score "
+                            "FROM books b LEFT JOIN book_values v ON v.book_id = b.id LEFT JOIN book_rarity r ON r.book_id = b.id "
+                            "ORDER BY b.sort_title"):
         record: dict[str, Any] = {k: row[k] for k in BOOK_FIELDS if k in row.keys()}
         record["authors"] = "; ".join(authors_of(conn, row["id"]))
         record["subjects"] = "; ".join(subjects_of(conn, row["id"]))
         record["tags"] = "; ".join(tags_of(conn, row["id"]))
         record["verified"] = "yes" if row["verified"] else "no"
+        record["estimated_value"] = _cents(row["value_cents"])
+        record["base_price"] = _cents(row["base_cents"])
+        record["total"] = _cents(row["total_cents"])
         writer.writerow(record)
         count += 1
     return count

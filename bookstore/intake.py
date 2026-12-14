@@ -16,7 +16,7 @@ from . import catalog, inventory
 from .config import Settings
 from .db import dumps, loads, log_event, now, row_dict, transaction
 from .enrich import Lookup, find_candidates
-from .models import Candidate, Observation
+from .models import CARD_SOURCES, Candidate, Observation, card_published_by
 
 
 class IntakeError(ValueError):
@@ -72,6 +72,8 @@ def process(conn: sqlite3.Connection, settings: Settings, lookup: Lookup, scan_i
     if scan["status"] not in ("pending", "review"):
         return scan
     obs = Observation.from_dict(scan["parsed"])
+    if obs.published_by is None and scan["source"] in CARD_SOURCES:
+        obs.published_by = published_by_of(scan)   # recorded before the cards' dates counted
     if obs.isbn:
         existing = conn.execute("SELECT id FROM books WHERE isbn13 = ?", (obs.isbn,)).fetchone()
         if existing:
@@ -93,6 +95,13 @@ def process(conn: sqlite3.Connection, settings: Settings, lookup: Lookup, scan_i
     if best and best.score >= settings.auto_accept:
         return accept(conn, scan_id, candidate=0, resolution="auto")
     return get_scan(conn, scan_id)
+
+
+def published_by_of(scan: dict[str, Any]) -> int:
+    """The latest year a carded scan's book can have been published, from the card's receipts when kept."""
+    card = (scan.get("raw") or {}).get("card") or {}
+    years = [int(str(r.get("date_iso"))[:4]) for r in card.get("received") or [] if str(r.get("date_iso") or "")[:4].isdigit()]
+    return card_published_by(years)
 
 
 def _review_note(obs: Observation, best: Candidate | None, settings: Settings) -> str:
@@ -134,12 +143,16 @@ def accept(
     manual: dict[str, Any] | None = None,
     receive: int | None = None,
     resolution: str = "manual",
+    separate: bool = False,
+    title: str | None = None,
 ) -> dict[str, Any]:
     """Resolve a scan into the catalog.
 
     ``candidate`` picks one of the scan's ranked candidates; without one, the scan's own data (or
     ``manual`` overrides: title, authors, isbn, publisher) becomes an unverified catalog entry.
     ``receive`` overrides how many copies go into stock (default: what the scan asked for).
+    ``separate`` and ``title`` catalog one volume of a set as a book of its own, under its own title, even
+    when Open Library records the whole set as one work.
     """
     scan = get_scan(conn, scan_id)
     if scan["status"] in ("accepted", "rejected"):
@@ -151,10 +164,12 @@ def accept(
             if not 0 <= candidate < len(options):
                 raise IntakeError(f"scan {scan_id} has {len(options)} candidates; there is no #{candidate}")
             cand = Candidate.from_dict(options[candidate])
+            if title:
+                cand.title, cand.subtitle = title, None
             if obs.isbn and not cand.isbn13:
                 # The person scanned this exact edition; the work-level match keeps that ISBN.
                 cand.isbn13 = obs.isbn
-            book_id, _ = catalog.upsert_from_candidate(conn, cand, binding=obs.binding)
+            book_id, _ = catalog.upsert_from_candidate(conn, cand, binding=obs.binding, separate=separate)
             return _accept_book(conn, scan, book_id, obs, confidence=cand.score, resolution=resolution, receive=receive)
         if not obs.title:
             raise IntakeError("accepting without a candidate needs a title (pass one in manual)")
@@ -181,6 +196,26 @@ def _accept_book(conn: sqlite3.Connection, scan: dict[str, Any], book_id: int, o
                 cost_cents=obs.cost_cents, location=obs.location or obs.section, source=f"scan:{scan['id']}",
             )
     return get_scan(conn, scan["id"])
+
+
+def reopen(conn: sqlite3.Connection, scan_id: int, *, note: str | None = None) -> dict[str, Any]:
+    """Send an accepted scan back to review, detached from its book: a wrong match, or one volume merged into
+    another's book. The book goes too when nothing else is catalogued on it (no other scan, copy or scanned
+    text). Returns the scan, with ``deleted_book`` set when its book went."""
+    scan = get_scan(conn, scan_id)
+    if scan["status"] != "accepted":
+        raise IntakeError(f"scan {scan_id} is {scan['status']}, not accepted: nothing to reopen")
+    book_id = scan["book_id"]
+    deleted = None
+    with transaction(conn):
+        conn.execute("UPDATE scans SET status = 'review', book_id = NULL, resolution = NULL, resolved_at = NULL, note = ? WHERE id = ?",
+                     ((note or f"reopened from book {book_id}")[:500], scan_id))
+        log_event(conn, "scan.reopened", book_id=book_id, scan_id=scan_id, note=note)
+        if book_id is not None and not any(conn.execute(f"SELECT 1 FROM {table} WHERE book_id = ? LIMIT 1", (book_id,)).fetchone()
+                                           for table in ("scans", "copies", "book_texts")):
+            catalog.delete_book(conn, book_id)
+            deleted = book_id
+    return {**get_scan(conn, scan_id), "deleted_book": deleted}
 
 
 def reject(conn: sqlite3.Connection, scan_id: int, note: str | None = None) -> dict[str, Any]:

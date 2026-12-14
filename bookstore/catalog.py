@@ -14,7 +14,7 @@ from .text import clean_title, fold, person_name, sort_name, sort_title
 
 EDITABLE = (
     "title", "subtitle", "publisher", "published_year", "pages", "language", "binding",
-    "description", "cover_url", "work_key", "isbn13", "isbn10", "verified",
+    "description", "cover_url", "work_key", "isbn13", "isbn10", "verified", "edition_count",
 )
 
 
@@ -103,10 +103,15 @@ def find_existing(
     return None
 
 
-def upsert_from_candidate(conn: sqlite3.Connection, cand: Candidate, *, binding: str | None = None) -> tuple[int, bool]:
-    """Catalog a provider's match: fill gaps in an existing book, or add it. Returns ``(book_id, created)``."""
+def upsert_from_candidate(conn: sqlite3.Connection, cand: Candidate, *, binding: str | None = None,
+                          separate: bool = False) -> tuple[int, bool]:
+    """Catalog a provider's match: fill gaps in an existing book, or add it. Returns ``(book_id, created)``.
+
+    ``separate`` keeps the match off another book of the same work: one volume of a set that Open Library
+    records once is a book of its own. It still joins a book with the same title and author (the same volume).
+    """
     isbn13 = isbnlib.normalize(cand.isbn13) if cand.isbn13 else None
-    book_id = find_existing(conn, isbn13=isbn13, work_key=cand.work_key, title=cand.title, authors=cand.authors)
+    book_id = find_existing(conn, isbn13=isbn13, work_key=None if separate else cand.work_key, title=cand.title, authors=cand.authors)
     if book_id is None:
         return add_book(
             conn, title=cand.title, authors=cand.authors, isbn=isbn13, subtitle=cand.subtitle, publisher=cand.publisher,
@@ -288,14 +293,15 @@ def duplicates(conn: sqlite3.Connection) -> list[list[dict[str, Any]]]:
 
 
 def merge_books(conn: sqlite3.Connection, keep_id: int, drop_id: int) -> dict[str, Any]:
-    """Fold ``drop_id`` into ``keep_id``: copies, sales, scans, tags and collections move; empty fields fill."""
+    """Fold ``drop_id`` into ``keep_id``: copies, sales, scans, text from inside the book, market prices
+    found by its title, tags and collections move; empty fields fill."""
     if keep_id == drop_id:
         raise CatalogError("cannot merge a book into itself")
     keep, drop = get_book(conn, keep_id), get_book(conn, drop_id)
     if keep is None or drop is None:
         raise CatalogError("both books must exist")
     with transaction(conn):
-        for table in ("copies", "sales", "scans"):
+        for table in ("copies", "sales", "scans", "book_texts", "market_quotes"):
             conn.execute(f"UPDATE {table} SET book_id = ? WHERE book_id = ?", (keep_id, drop_id))
         conn.execute("UPDATE OR IGNORE tags SET book_id = ? WHERE book_id = ?", (keep_id, drop_id))
         conn.execute("UPDATE OR IGNORE collection_books SET book_id = ? WHERE book_id = ?", (keep_id, drop_id))

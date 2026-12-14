@@ -68,6 +68,37 @@
         "title": "AcceptIn",
         "type": "object"
       },
+      "AskBody": {
+        "properties": {
+          "question": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskBody",
+        "type": "object"
+      },
+      "Body_import_text_api_v1_books__book_id__text_post": {
+        "properties": {
+          "export": {
+            "contentMediaType": "application/octet-stream",
+            "description": "An ocrmd export: `ocrmd export --format json` or `jsonl`",
+            "format": "binary",
+            "title": "Export",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export"
+        ],
+        "title": "Body_import_text_api_v1_books__book_id__text_post",
+        "type": "object"
+      },
       "Body_scan_image_api_v1_scans_image_post": {
         "properties": {
           "condition": {
@@ -557,6 +588,202 @@
           }
         },
         "title": "NoteIn",
+        "type": "object"
+      },
+      "OcrmdDocument": {
+        "additionalProperties": true,
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "isbn": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isbn"
+          },
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "title": "OcrmdDocument",
+        "type": "object"
+      },
+      "OcrmdEnvelope": {
+        "additionalProperties": true,
+        "description": "What ocrmd's ``send`` posts: the page's reconciled Markdown, its provenance, the document's\ncatalogue entry, and the options the operator chose.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/OcrmdDocument"
+          },
+          "kind": {
+            "default": "page",
+            "maxLength": 20,
+            "title": "Kind",
+            "type": "string"
+          },
+          "ocrmd": {
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Ocrmd",
+            "type": "integer"
+          },
+          "options": {
+            "additionalProperties": true,
+            "title": "Options",
+            "type": "object"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OcrmdProvenance"
+          },
+          "text": {
+            "maxLength": 500000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ocrmd",
+          "text",
+          "provenance",
+          "document"
+        ],
+        "title": "OcrmdEnvelope",
+        "type": "object"
+      },
+      "OcrmdProvenance": {
+        "additionalProperties": true,
+        "description": "Where a page sent from ocrmd came from (its destination contract, envelope version 1).",
+        "properties": {
+          "agreement": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "document": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_id": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Id"
+          },
+          "page_label": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Label"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "document",
+          "page"
+        ],
+        "title": "OcrmdProvenance",
         "type": "object"
       },
       "ReceiveIn": {
@@ -1117,6 +1344,46 @@
         ]
       }
     },
+    "/api/v1/ask": {
+      "post": {
+        "description": "A question answered from the catalog by the local chat model, citing the books it used.",
+        "operationId": "ask_api_v1_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/v1/books": {
       "get": {
         "operationId": "list_books_api_v1_books_get",
@@ -1384,6 +1651,56 @@
         ]
       }
     },
+    "/api/v1/books/{book_id}/editions/{edition_id}/confirm": {
+      "post": {
+        "description": "A person confirms one of the book's ranked editions: it becomes the book's ISBN, publisher and year.",
+        "operationId": "confirm_edition_api_v1_books__book_id__editions__edition_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "title": "Edition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Edition",
+        "tags": [
+          "books"
+        ]
+      }
+    },
     "/api/v1/books/{book_id}/history": {
       "get": {
         "operationId": "book_history_api_v1_books__book_id__history_get",
@@ -1436,6 +1753,86 @@
         ]
       }
     },
+    "/api/v1/books/{book_id}/market": {
+      "get": {
+        "description": "A book on the open market: its estimated retail value and how it was reached, the latest price from\neach source for each ISBN behind it, the history of those prices, and the price on its inventory card.",
+        "operationId": "book_market_api_v1_books__book_id__market_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Market",
+        "tags": [
+          "market"
+        ]
+      },
+      "post": {
+        "description": "Ask the market sources about this book now (whatever was asked before), then value the catalog again.",
+        "operationId": "refresh_market_api_v1_books__book_id__market_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Market",
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/v1/books/{book_id}/merge": {
       "post": {
         "operationId": "merge_api_v1_books__book_id__merge_post",
@@ -1483,6 +1880,183 @@
         "summary": "Merge",
         "tags": [
           "books"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/pages": {
+      "get": {
+        "description": "A run of a book's pages as plain text, at most 20 at a time; `more_from` says where the next run starts.",
+        "operationId": "book_pages_api_v1_books__book_id__pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "description": "A chapter's ordinal (0 is the front matter, when there is one)",
+            "in": "query",
+            "name": "chapter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A chapter's ordinal (0 is the front matter, when there is one)",
+              "title": "Chapter"
+            }
+          },
+          {
+            "description": "Which scanned document (text_id), when a book has several",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which scanned document (text_id), when a book has several",
+              "title": "Text"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Pages",
+        "tags": [
+          "text"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/related": {
+      "get": {
+        "description": "Books in the shop near this one: shared authors, subjects and shelves, and close embeddings.",
+        "operationId": "related_api_v1_books__book_id__related_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Related",
+        "tags": [
+          "search"
         ]
       }
     },
@@ -1582,6 +2156,467 @@
         "summary": "Remove Tag",
         "tags": [
           "organize"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/text": {
+      "get": {
+        "description": "What is known from inside a book: each scanned document, its chapters, its copyright page.",
+        "operationId": "book_text_api_v1_books__book_id__text_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Book Text",
+        "tags": [
+          "text"
+        ]
+      },
+      "post": {
+        "description": "Attach a book's scanned pages from an ocrmd export, replacing an earlier import of the same document.",
+        "operationId": "import_text_api_v1_books__book_id__text_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_text_api_v1_books__book_id__text_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Text",
+        "tags": [
+          "text"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/text/{document}": {
+      "delete": {
+        "operationId": "remove_text_api_v1_books__book_id__text__document__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "title": "Document",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Text",
+        "tags": [
+          "text"
+        ]
+      }
+    },
+    "/api/v1/browse": {
+      "get": {
+        "description": "The catalog's facets with book counts, among the books the filters leave (the whole catalog with none):\nsections, subjects, authors, publishers, decades, collections, bindings, market-value bands, and how many\nbooks are in stock, have a cover and were priced by the market.",
+        "operationId": "browse_api_v1_browse_get",
+        "parameters": [
+          {
+            "description": "Values per facet, most books first",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 60,
+              "description": "Values per facet, most books first",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Author"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          },
+          {
+            "description": "A tag; the inventory cards' shelf sections are tags",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A tag; the inventory cards' shelf sections are tags",
+              "title": "Tag"
+            }
+          },
+          {
+            "description": "A shelf path: books with a copy there or below it",
+            "in": "query",
+            "name": "location",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A shelf path: books with a copy there or below it",
+              "title": "Location"
+            }
+          },
+          {
+            "in": "query",
+            "name": "collection",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Collection"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publisher",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Publisher"
+            }
+          },
+          {
+            "description": "`unknown`: no binding recorded",
+            "in": "query",
+            "name": "binding",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "paperback",
+                    "hardcover",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`unknown`: no binding recorded",
+              "title": "Binding"
+            }
+          },
+          {
+            "description": "First published in or after",
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First published in or after",
+              "title": "Year From"
+            }
+          },
+          {
+            "description": "First published in or before",
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First published in or before",
+              "title": "Year To"
+            }
+          },
+          {
+            "description": "Market value at least this, in cents (a value from similar books is none)",
+            "in": "query",
+            "name": "value_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Market value at least this, in cents (a value from similar books is none)",
+              "title": "Value From"
+            }
+          },
+          {
+            "description": "Market value at most this, in cents",
+            "in": "query",
+            "name": "value_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Market value at most this, in cents",
+              "title": "Value To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "in_stock",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "In Stock",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "`true`: with a cover image; `false`: without",
+            "in": "query",
+            "name": "cover",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`true`: with a cover image; `false`: without",
+              "title": "Cover"
+            }
+          },
+          {
+            "description": "`true`: valued from market prices; `false`: not",
+            "in": "query",
+            "name": "priced",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`true`: valued from market prices; `false`: not",
+              "title": "Priced"
+            }
+          },
+          {
+            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+            "in": "query",
+            "name": "rarity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "rare",
+                    "scarce"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+              "title": "Rarity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Browse",
+        "tags": [
+          "search"
         ]
       }
     },
@@ -2258,6 +3293,64 @@
         ]
       }
     },
+    "/api/v1/integrations/ocrmd": {
+      "get": {
+        "description": "ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml and a\npage's Send button files it under a book here.",
+        "operationId": "ocrmd_descriptor_api_v1_integrations_ocrmd_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ocrmd Descriptor",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "A page from ocrmd's Send: stored under the book the options (or the document's ISBN, or an earlier\nimport of the same document) name; a copyright page re-ranks the book's editions.",
+        "operationId": "ocrmd_receive_api_v1_integrations_ocrmd_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrmdEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ocrmd Receive",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v1/locations": {
       "get": {
         "operationId": "locations_api_v1_locations_get",
@@ -2274,6 +3367,50 @@
         "summary": "Locations",
         "tags": [
           "organize"
+        ]
+      }
+    },
+    "/api/v1/market": {
+      "get": {
+        "description": "The catalog on the open market: books valued and on what basis, the total and median value, what each\nsource priced, and the `limit` books worth most.",
+        "operationId": "market_summary_api_v1_market_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Market Summary",
+        "tags": [
+          "market"
         ]
       }
     },
@@ -2573,6 +3710,42 @@
         ]
       }
     },
+    "/api/v1/scans/{scan_id}/image": {
+      "get": {
+        "description": "The page image of a digitized inventory card (needs BOOKSTORE_CARD_IMAGES).",
+        "operationId": "card_image_api_v1_scans__scan_id__image_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Card Image",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
     "/api/v1/scans/{scan_id}/reject": {
       "post": {
         "operationId": "reject_scan_api_v1_scans__scan_id__reject_post",
@@ -2665,14 +3838,123 @@
     },
     "/api/v1/search": {
       "get": {
+        "description": "The catalog's books, matched, filtered, sorted and grouped: Search and Browse both list from here.",
         "operationId": "search_books_api_v1_search_get",
         "parameters": [
           {
+            "description": "Default: `relevance` with words, `value` with a value filter, else `title`",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "relevance",
+                    "title",
+                    "author",
+                    "year",
+                    "publisher",
+                    "value",
+                    "added",
+                    "rarity"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: `relevance` with words, `value` with a value filter, else `title`",
+              "title": "Sort"
+            }
+          },
+          {
+            "description": "Default: `desc` for `value` and `added`, else `asc`; `relevance` is always best first. Books without the sort's field come last",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Default: `desc` for `value` and `added`, else `asc`; `relevance` is always best first. Books without the sort's field come last",
+              "title": "Order"
+            }
+          },
+          {
+            "description": "List the books in groups, in group order; under `author` and `section` a book is listed once per author or section. The first page carries `groups` with their counts",
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "letter",
+                    "author",
+                    "section",
+                    "publisher",
+                    "decade",
+                    "binding",
+                    "value",
+                    "rarity"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "List the books in groups, in group order; under `author` and `section` a book is listed once per author or section. The first page carries `groups` with their counts",
+              "title": "Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "default": "",
+              "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
               "title": "Q",
               "type": "string"
             }
@@ -2710,6 +3992,7 @@
             }
           },
           {
+            "description": "A tag; the inventory cards' shelf sections are tags",
             "in": "query",
             "name": "tag",
             "required": false,
@@ -2722,10 +4005,12 @@
                   "type": "null"
                 }
               ],
+              "description": "A tag; the inventory cards' shelf sections are tags",
               "title": "Tag"
             }
           },
           {
+            "description": "A shelf path: books with a copy there or below it",
             "in": "query",
             "name": "location",
             "required": false,
@@ -2738,6 +4023,7 @@
                   "type": "null"
                 }
               ],
+              "description": "A shelf path: books with a copy there or below it",
               "title": "Location"
             }
           },
@@ -2759,6 +4045,123 @@
           },
           {
             "in": "query",
+            "name": "publisher",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Publisher"
+            }
+          },
+          {
+            "description": "`unknown`: no binding recorded",
+            "in": "query",
+            "name": "binding",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "paperback",
+                    "hardcover",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`unknown`: no binding recorded",
+              "title": "Binding"
+            }
+          },
+          {
+            "description": "First published in or after",
+            "in": "query",
+            "name": "year_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First published in or after",
+              "title": "Year From"
+            }
+          },
+          {
+            "description": "First published in or before",
+            "in": "query",
+            "name": "year_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First published in or before",
+              "title": "Year To"
+            }
+          },
+          {
+            "description": "Market value at least this, in cents (a value from similar books is none)",
+            "in": "query",
+            "name": "value_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Market value at least this, in cents (a value from similar books is none)",
+              "title": "Value From"
+            }
+          },
+          {
+            "description": "Market value at most this, in cents",
+            "in": "query",
+            "name": "value_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Market value at most this, in cents",
+              "title": "Value To"
+            }
+          },
+          {
+            "in": "query",
             "name": "in_stock",
             "required": false,
             "schema": {
@@ -2768,11 +4171,139 @@
             }
           },
           {
+            "description": "`true`: with a cover image; `false`: without",
+            "in": "query",
+            "name": "cover",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`true`: with a cover image; `false`: without",
+              "title": "Cover"
+            }
+          },
+          {
+            "description": "`true`: valued from market prices; `false`: not",
+            "in": "query",
+            "name": "priced",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`true`: valued from market prices; `false`: not",
+              "title": "Priced"
+            }
+          },
+          {
+            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+            "in": "query",
+            "name": "rarity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "rare",
+                    "scarce"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+              "title": "Rarity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Books",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/inside": {
+      "get": {
+        "description": "Pages inside the books: every word (as a prefix), or by meaning (needs `bookstore embed`). Snippets\nmark matched words with U+0002 and U+0003.",
+        "operationId": "search_inside_api_v1_search_inside_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "book",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Book"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "words",
+              "pattern": "^(words|meaning)$",
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 25,
+              "default": 20,
               "maximum": 100,
               "minimum": 1,
               "title": "Limit",
@@ -2816,7 +4347,62 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Search Books",
+        "summary": "Search Inside",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/semantic": {
+      "get": {
+        "description": "Books by meaning: the query's embedding against every book's (needs BOOKSTORE_OLLAMA_URL and `bookstore embed`).",
+        "operationId": "semantic_api_v1_search_semantic_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Semantic",
         "tags": [
           "search"
         ]
