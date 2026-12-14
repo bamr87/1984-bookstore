@@ -1,6 +1,6 @@
 # Changelog
 
-> What changed in each release of bookstore.
+> What changed in each release of 1984 Bookstore.
 
 ## Unreleased
 
@@ -56,6 +56,8 @@
 
 ### Changed
 
+- The brand: **1984 Bookstore**, back from the memory hole ([docs/brand.md](docs/brand.md)). The name plays off Orwell's novel and the shop's own 1984, when its cards stop. The web app has a drawn wordmark (1984 reversed out of a lifting redaction bar), a newsprint-and-red light mode and a "telescreen" dark mode, the tagline and three slogans in a footer, a typewriter face for the cards and SKUs, themed empty, loading and not-found states (a missing book or page now says so instead of failing silently), a favicon, a social image and page metadata. Controls, data and exports stay plain. The stylesheet's colours are now the fleet's `--fleet-color-*` tokens; every text pair passes WCAG AA in both modes (`tests/test_brand.py`). `tools/brand/build.py` draws the marks.
+- Names: the distribution, the repository, log records' `app`, `/version`'s `name`, the default User-Agent (`1984-bookstore/0.1.0`), the MCP server's name and the fleet labels in `compose.yml` are now `1984-bookstore`; the API title, the CLI's `--version` and ocrmd's destination name are "1984 Bookstore". The package, the `bookstore` and `bookstore-mcp` commands, the `BOOKSTORE_*` variables and the database stay `bookstore`. `compose.yml` names its volume (`bookstore_bookstore-data`) so renaming the checkout keeps the data. After pulling, reinstall: `pip uninstall -y bookstore && pip install -e .`
 - The matcher reads run-together initials after a surname as initials: "Eliot, TS" is T. S. Eliot, and scores 0.95 against Thomas Stearns Eliot instead of 0.75. A card typed all in capitals keeps "WILSON, ED" as a name.
 - A one-word main title now counts, weakly, toward a card title that runs on into a subtitle ("Style" for "STYLE An Anti-Textbook"). It scores at most 0.7, enough to be a candidate and never enough to accept unseen. Short words ("Art") still count for nothing.
 

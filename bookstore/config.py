@@ -9,7 +9,7 @@ import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import __version__
+from . import SLUG, __version__
 
 PROVIDERS = ("openlibrary", "googlebooks")
 MARKET_SOURCES = ("betterworldbooks", "ebay")
@@ -51,7 +51,7 @@ def _flag(value: str | None, default: bool = False) -> bool:
 class Settings:
     db_path: Path = Path("bookstore.db")
     offline: bool = False
-    user_agent: str = f"bookstore/{__version__}"
+    user_agent: str = f"{SLUG}/{__version__}"
     providers: tuple[str, ...] = PROVIDERS
     google_books_api_key: str | None = None
     auto_accept: float = 0.88

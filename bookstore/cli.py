@@ -11,7 +11,7 @@ from typing import Annotated, Any, Optional
 
 import typer
 
-from . import __version__, analytics, booktext, catalog, intake, inventory, market, organize, search, transfer
+from . import NAME, __version__, analytics, booktext, catalog, intake, inventory, market, organize, search, transfer
 from . import isbn as isbnlib
 from .catalog import CatalogError
 from .config import Settings, load_settings
@@ -26,7 +26,7 @@ from .money import parse as parse_money
 from .organize import OrganizeError
 from .scan.cards import cards_of_book
 
-app = typer.Typer(help="Scan, catalog, track, search, organize and analyze a stock of books.", no_args_is_help=True, add_completion=False,
+app = typer.Typer(help="1984 Bookstore: scan, catalog, track, search, organize and analyze a stock of books.", no_args_is_help=True, add_completion=False,
                   invoke_without_command=True)
 import_app = typer.Typer(help="Bring records in: spreadsheets, digitized inventory cards, Document AI card scans, the 2023 legacy data.", no_args_is_help=True)
 graph_app = typer.Typer(help="Open Library and the shop as a property graph (Neo4j) for retrieval and AI.", no_args_is_help=True)
@@ -83,7 +83,7 @@ def main(
     version: Annotated[bool, typer.Option("--version", help="Show the version and exit.", is_eager=True)] = False,
 ):
     if version:
-        typer.echo(f"bookstore {__version__}")
+        typer.echo(f"{NAME} {__version__}")
         raise typer.Exit()
     try:
         settings = load_settings().with_db(db)
@@ -186,7 +186,7 @@ def serve(
 
     from .api import create_app
 
-    typer.echo(f"bookstore {__version__} on http://{host}:{port}  (database: {_ctx(ctx).settings.db_path})")
+    typer.echo(f"{NAME} {__version__} on http://{host}:{port}  (database: {_ctx(ctx).settings.db_path})")
     uvicorn.run(create_app(_ctx(ctx).settings), host=host, port=port, log_level="warning")
 
 
@@ -1218,7 +1218,7 @@ def text_import(
     ctx: typer.Context,
     path: Annotated[Optional[Path], typer.Argument(help="An ocrmd export (`ocrmd export --format json` or jsonl), or its folder.")] = None,
     doc: Annotated[Optional[str], typer.Option("--doc", help="An ocrmd document slug, found under BOOKSTORE_OCRMD_ROOT/export/.")] = None,
-    book: Annotated[Optional[int], typer.Option("--book", help="The bookstore book these pages are from.")] = None,
+    book: Annotated[Optional[int], typer.Option("--book", help=f"The book these pages are from (its id in {NAME}).")] = None,
     isbn: Annotated[Optional[str], typer.Option("--isbn", help="Or the book's ISBN.")] = None,
     create: Annotated[bool, typer.Option("--create", help="No such book yet: create it through intake from the document's title, author and ISBN.")] = False,
 ):

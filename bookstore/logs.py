@@ -8,7 +8,7 @@ import logging
 import re
 from datetime import UTC, datetime
 
-from . import __version__
+from . import SLUG, __version__
 
 _SECRETS = re.compile(r"(sk-ant-[\w-]+|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w+|AIza[\w-]{30,})")
 _STANDARD = set(vars(logging.makeLogRecord({})))
@@ -25,7 +25,7 @@ class JsonFormatter(logging.Formatter):
             "level": record.levelname,
             "msg": redact(record.getMessage()),
             "logger": record.name,
-            "app": "bookstore",
+            "app": SLUG,
             "version": __version__,
         }
         for key, value in vars(record).items():

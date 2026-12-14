@@ -21,6 +21,8 @@ from typing import Any, Callable
 
 import httpx
 
+from . import SLUG
+
 OL_COVER = re.compile(r"^https://covers\.openlibrary\.org/b/id/(\d+)-([SML])\.jpg$")
 URL = "https://covers.openlibrary.org/b/id/{id}-{size}.jpg?default=false"
 
@@ -38,7 +40,7 @@ def cover_ids(conn: sqlite3.Connection) -> dict[int, set[int]]:
 
 
 def fetch(conn: sqlite3.Connection, folder: Path, *, sizes: tuple[str, ...] = ("M", "L"), workers: int = 4,
-          client: httpx.Client | None = None, user_agent: str = "bookstore", progress: Callable[[int, int], None] | None = None) -> dict[str, int]:
+          client: httpx.Client | None = None, user_agent: str = SLUG, progress: Callable[[int, int], None] | None = None) -> dict[str, int]:
     """Download every catalogued cover not already in ``folder``. Returns counts."""
     folder.mkdir(parents=True, exist_ok=True)
     ids = sorted({c for ids in cover_ids(conn).values() for c in ids})

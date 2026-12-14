@@ -391,7 +391,7 @@ def migrate(conn: sqlite3.Connection) -> int:
     """Apply pending migrations; return the resulting schema version."""
     current = version(conn)
     if current > SCHEMA_VERSION:
-        raise RuntimeError(f"database schema {current} is newer than this bookstore ({SCHEMA_VERSION}); upgrade bookstore")
+        raise RuntimeError(f"database schema {current} is newer than this version of 1984 Bookstore ({SCHEMA_VERSION}); upgrade it")
     for number in range(current + 1, SCHEMA_VERSION + 1):
         with transaction(conn):
             for statement in _statements(MIGRATIONS[number - 1]):

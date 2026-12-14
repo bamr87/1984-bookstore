@@ -1,6 +1,6 @@
 # Text from inside the books
 
-> How a book's own pages come into bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private.
+> How a book's own pages come into 1984 Bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private.
 
 ## Why
 

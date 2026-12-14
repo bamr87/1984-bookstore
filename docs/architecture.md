@@ -1,6 +1,6 @@
 # Architecture
 
-> The modules, the data model, the API conventions and the design decisions behind bookstore.
+> The modules, the data model, the API conventions and the design decisions behind 1984 Bookstore.
 
 ## Shape
 

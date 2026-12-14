@@ -13,7 +13,7 @@ def run(tmp_path, *args, input=None):
 
 
 def test_version_and_help():
-    assert "bookstore" in runner.invoke(app, ["--version"]).output
+    assert "1984 Bookstore" in runner.invoke(app, ["--version"]).output
     assert "Commands" in runner.invoke(app, ["--help"]).output
 
 

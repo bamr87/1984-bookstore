@@ -1,4 +1,5 @@
-// bookstore web app: plain DOM, no build step. Every value from the API is inserted as text.
+// 1984 Bookstore web app: plain DOM, no build step. Every value from the API is inserted as text.
+// The brand's voice lives only around the controls (docs/brand.md): a plain sentence first, then the wink.
 "use strict";
 
 const API = "/api/v1";
@@ -36,7 +37,9 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const err = data.error || {};
     const detail = (err.details || []).map((d) => `${d.field}: ${d.message}`).join("; ");
-    throw new Error(err.message ? err.message + (detail ? ` (${detail})` : "") : `HTTP ${response.status}`);
+    const error = new Error(err.message ? err.message + (detail ? ` (${detail})` : "") : `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -60,8 +63,12 @@ async function guarded(fn) {
   }
 }
 
+// The brand's aside after a plain message: set in the typewriter face, never the only words that say what happened.
+const wink = (text) => h("span", { class: "wink" }, text);
+const MEMORY_HOLE = "Not every record is back from the memory hole yet.";
+
 // -- navigation ----------------------------------------------------------------------------------
-const views = ["search", "browse", "ask", "book", "scan", "review", "stock", "insights"];
+const views = ["search", "browse", "ask", "book", "scan", "review", "stock", "insights", "missing"];
 function show(view, { push = true, param = "" } = {}) {
   const previous = views.find((name) => !$(`#view-${name}`).hidden);
   if (previous === "browse" && view !== "browse") browse.scroll = window.scrollY;   // come back to the same place
@@ -85,7 +92,14 @@ window.addEventListener("popstate", () => route(false));
 function route(push) {
   const [view, param] = (location.hash.slice(1) || "search").split("/");
   if (view === "book" && param) openBook(param, push);
-  else show(views.includes(view) ? view : "search", { push, param });
+  else if (view === "missing" || (view && !views.includes(view))) showMissing(`There is no "${view}" page.`, "This page has been vaporized.");
+  else show(view || "search", { push, param });
+}
+
+function showMissing(what, aside) {
+  $("#missing-what").textContent = what;
+  $("#missing-wink").textContent = aside;
+  show("missing", { push: false });
 }
 
 // -- search --------------------------------------------------------------------------------------
@@ -101,6 +115,7 @@ async function runSearch(append = false) {
   nextCursor = data.next_cursor;
   if (!append) $("#results").replaceChildren();
   $("#search-meta").textContent = `${data.total} book${data.total === 1 ? "" : "s"}` + (data.fuzzy ? " — closest spellings (nothing matched exactly)" : "");
+  if (!data.total) $("#search-meta").replaceChildren("No books match. ", wink(MEMORY_HOLE));
   for (const item of data.items) $("#results").append(bookCard(item));
   $("#more").hidden = !nextCursor;
 }
@@ -156,7 +171,7 @@ $("#ask-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = $("#question").value.trim();
   if (question.length < 3) return;
-  $("#answer").replaceChildren(h("p", { class: "meta" }, "Thinking…"));
+  $("#answer").replaceChildren(h("p", { class: "meta" }, "Thinking… ", wink("Consulting the Records Department.")));
   const data = await guarded(() => api("/ask", { json: { question } }));
   if (!data) { $("#answer").replaceChildren(); return; }
   // replaceChildren, unlike h(), neither skips null nor flattens arrays: it would print them as text
@@ -219,7 +234,17 @@ function bookCard(item) {
 
 // -- one book ------------------------------------------------------------------------------------
 async function openBook(id, push = true) {
-  const book = await guarded(() => api(`/books/${id}`));
+  let missing = false;
+  const book = await guarded(() => api(`/books/${id}`).catch((error) => {
+    if (error.status !== 404) throw error;
+    missing = true;
+    return null;
+  }));
+  if (missing) {
+    if (push) history.pushState({ view: "book", param: String(id) }, "", `#book/${id}`);
+    showMissing(`There is no book ${id} in the catalog.`, "This record has been vaporized, or was never made.");
+    return;
+  }
   if (!book) return;
   const view = $("#view-book");
   const likely = book.editions.find((e) => e.confirmed) || book.editions.find((e) => e.probable);
@@ -577,7 +602,7 @@ function renderBrowseList() {
   browse.heads = new Map();
   browse.table = null;
   box.replaceChildren();
-  if (!browse.items.length) box.append(h("p", { class: "meta" }, "No books match these filters."));
+  if (!browse.items.length) box.append(h("p", { class: "meta" }, "No books match these filters. ", wink(MEMORY_HOLE)));
   else if (browse.state.view === "list") {
     browse.table = h("table", { class: "blist" }, h("thead", {}, h("tr", {}, LIST_COLUMNS.map(listHead))));
     box.append(h("div", { class: "table-wrap" }, browse.table));
@@ -762,9 +787,9 @@ new IntersectionObserver((entries) => {
 if (window.matchMedia("(max-width: 50rem)").matches) $("#bfilters").open = false;
 
 function copyTable(copies, refresh) {
-  if (!copies.length) return h("p", { class: "meta" }, "No copies yet.");
+  if (!copies.length) return h("p", { class: "meta" }, "No copies yet. ", wink("This one is still in the memory hole."));
   const act = (label, fn) => h("button", { type: "button", class: "ghost small", onclick: async () => { if (await guarded(fn)) refresh(); } }, label);
-  return h("div", { class: "table-wrap" }, h("table", {},
+  return h("div", { class: "table-wrap" }, h("table", { class: "copies" },
     h("thead", {}, h("tr", {}, ["SKU", "Condition", "Price", "Shelf", "Status", ""].map((t) => h("th", {}, t)))),
     h("tbody", {}, copies.map((c) => h("tr", {},
       h("td", {}, c.sku), h("td", {}, c.condition), h("td", { class: "num" }, money(c.price_cents)), h("td", {}, c.location || "—"), h("td", {}, c.status),
@@ -829,7 +854,7 @@ async function loadReview() {
   if (!data) return;
   const list = $("#review-list");
   list.replaceChildren();
-  if (!data.items.length) list.append(h("li", { class: "meta" }, "Nothing to review."));
+  if (!data.items.length) list.append(h("li", { class: "meta" }, "Nothing to review. ", wink("Every record has been rectified.")));
   for (const scan of data.items) list.append(reviewCard(scan));
   refreshReviewCount();
 }
@@ -841,8 +866,8 @@ function reviewCard(scan) {
   return h("li", { class: "card wide" },
     h("h4", {}, `Scan ${scan.id} · ${scan.source}`),
     h("div", {}, h("b", {}, "Scanned: "), seen || "(nothing legible)"),
-    scan.raw && scan.raw.text ? h("div", { class: "meta" }, "Card: " + scan.raw.text.split("\n").filter(Boolean).join(" / ")) : null,
-    scan.source === "card" && scan.raw && scan.raw.card ? h("div", { class: "meta" }, "Card: " + [scan.raw.card.publisher, scan.raw.card.list_price,
+    scan.raw && scan.raw.text ? h("div", { class: "meta record" }, "Card: " + scan.raw.text.split("\n").filter(Boolean).join(" / ")) : null,
+    scan.source === "card" && scan.raw && scan.raw.card ? h("div", { class: "meta record" }, "Card: " + [scan.raw.card.publisher, scan.raw.card.list_price,
       scan.raw.card.binding, scan.raw.card.section, (scan.raw.card.received || []).map((r) => r.date).join(", ")].filter(Boolean).join(" · ")) : null,
     scan.source === "card" && scan.raw && scan.raw.image ? h("a", { href: `${API}/scans/${scan.id}/image`, target: "_blank", rel: "noopener" },
       h("img", { class: "card-image review", src: `${API}/scans/${scan.id}/image`, alt: `Inventory card, page ${scan.raw.page}`, loading: "lazy" })) : null,
