@@ -246,7 +246,7 @@ REST_FRAMEWORK = {
 SPECTACULAR_SETTINGS = {
     "TITLE": f"{NAME} API",
     "DESCRIPTION": "Catalog, inventory, intake, market, library and sales. Ids are strings; money goes in as text and comes out as *_cents.",
-    "VERSION": __version__,
+    "VERSION": "v1",   # the API's version, not the app's: a release must not make the committed contract stale
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "COMPONENT_SPLIT_REQUEST": True,

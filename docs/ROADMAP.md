@@ -4,15 +4,15 @@
 
 ## Release 1: the shop online
 
-Each step is a pull request stacked on the one before, so each can be reviewed on its own.
+Each step is a pull request stacked on the one before, so each can be reviewed on its own; merging them in order lands the release.
 
-| Step | Pull request branch | Delivers | State |
+| Step | Pull request | Delivers | State |
 | --- | --- | --- | --- |
-| 1 | `refactor/django-postgres` | Django 6.1 and Postgres 18 under every existing feature: catalog, intake and review, inventory, search and browse, the market and rarity, the library and Ask, the graph, the MCP server, the CLI and the staff workbench. Accounts, roles and API keys. The SQLite importer for the cutover. CI on Postgres, the container and compose. | In review |
-| 2 | `feat/orders-and-till` | The order lifecycle for every channel (open, placed, fulfilled, cancelled; payments, refunds, returns; holds that expire), and the till: scan a SKU or ISBN, take cash or card, print a receipt, take a return. | Next |
-| 3 | `feat/storefront` | The public store and library: every book's page, browse and search, author, subject and collection pages, the cards' history, search inside the books (snippets only), a public Ask with rate limits and a monthly cost cap. Cart, Stripe Checkout (hosted: no card data on the server), Stripe Tax, shipping rates, order emails, customer accounts, a want list. Sitemap, structured data, social cards. | Planned |
-| 4 | `feat/sales-channels` | Listings and orders on Shopify, eBay, AbeBooks and Biblio (UIEE and tab-delimited feeds where there is no API): a copy that sells anywhere is withdrawn everywhere, and an order for a copy already gone is flagged for a person. | Planned |
-| 5 | `chore/production` | Releases (release-please), the image published to GHCR, the deploy workflow that checks `/readyz`, backups to a bucket with a restore drill, runbooks, monitoring. | Planned |
+| 1 | #20 `refactor/django-postgres` | Django 6.1 and Postgres 18 under every existing feature: catalog, intake and review, inventory, search and browse, the market and rarity, the library and Ask, the graph, the MCP server, the CLI and the staff workbench. Accounts, roles and API keys. The SQLite importer for the cutover. CI on Postgres, the container and compose. | In review |
+| 2 | #21 `feat/orders-and-till` | The order lifecycle for every channel (open, placed, fulfilled, cancelled; payments, refunds, returns; holds that expire), and the till: scan a SKU or ISBN, take cash or card, print a receipt, take a return. | In review |
+| 3 | #22 `feat/sales-channels` | Listings and orders on Shopify, eBay, AbeBooks and Biblio (UIEE and tab-delimited feeds where there is no API): a copy that sells anywhere is withdrawn everywhere, and an order for a copy already gone is flagged for a person. | In review |
+| 4 | #23 `feat/storefront` | The public store and library: every book's page, browse and search, author, subject and collection pages, search inside the books (snippets only), a public Ask with rate limits and a monthly cost cap. Cart, Stripe Checkout (hosted: no card data on the server), Stripe Tax, shipping rates, order emails, customer accounts, staff two-factor, a want list. Sitemap, structured data. | In review |
+| 5 | `chore/production` | Releases (release-please), the image published to GHCR, the deploy workflow that checks `/readyz`, backups to a bucket with a restore drill, the runbook. | In review |
 
 ## The maintainer's steps
 

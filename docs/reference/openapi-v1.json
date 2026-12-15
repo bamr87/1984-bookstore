@@ -1137,7 +1137,7 @@
   "info": {
     "description": "Catalog, inventory, intake, market, library and sales. Ids are strings; money goes in as text and comes out as *_cents.",
     "title": "1984 Bookstore API",
-    "version": "0.2.0"
+    "version": "v1"
   },
   "openapi": "3.0.3",
   "paths": {
