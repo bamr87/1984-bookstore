@@ -13,6 +13,7 @@ API_MODULES = (
     "bookstore.catalog.search_api",
     "bookstore.inventory.api",
     "bookstore.sales.api",
+    "bookstore.channels.api",
     "bookstore.intake.api",
     "bookstore.market.api",
     "bookstore.library.api",

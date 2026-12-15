@@ -18,7 +18,7 @@
 | Document | What it covers |
 | --- | --- |
 | [`docs/ai-and-graph.md`](ai-and-graph.md) | How every book becomes reachable by AI: the Neo4j graph of Open Library and the shop, embeddings for search by meaning, the MCP server for assistants, the app's Ask and related-books features, and local front covers. |
-| [`docs/architecture.md`](architecture.md) | The modules, the data model, the API conventions and the design decisions behind 1984 Bookstore. |
+| [`docs/architecture.md`](architecture.md) | The apps, the data model, the API conventions and the design decisions behind 1984 Bookstore. |
 | [`docs/book-text.md`](book-text.md) | How a book's own pages come into 1984 Bookstore from ocrmd: chapters, the copyright page as edition evidence, search inside the books, search by meaning, Ask with passages, the MCP tools, and what is kept private. |
 | [`docs/brand.md`](brand.md) | The name, the story, the voice, the colours, the type and the marks of 1984 Bookstore, and where each may and may not be used. |
 | [`docs/intake.md`](intake.md) | How a scanned book becomes a catalog entry: the scan sources, the matching passes and their scores, the review queue, and when stock is received. |
@@ -26,7 +26,9 @@
 | [`docs/market-value.md`](market-value.md) | What the shop's books are worth on the open market: prices for every ISBN from Better World Books (through Open Library) and eBay, kept as history, and an estimated retail value for each book with its basis and confidence. |
 | [`docs/migrating-from-sqlite.md`](migrating-from-sqlite.md) | The cutover runbook: how to bring a shop's SQLite database (1984 Bookstore 0.1, the FastAPI app) into the Postgres database the Django app runs on, check that everything arrived, and fall back if it does not. |
 | [`docs/openlibrary-mirror.md`](openlibrary-mirror.md) | A local copy of Open Library, built from its monthly data dumps: every author, work, edition and ISBN, queried by the matcher and the enrichment instead of the web API. |
+| [`docs/orders-and-till.md`](orders-and-till.md) | How a book leaves the shop, from any channel: the order every sale is, the steps it goes through, the money, and the till where a clerk rings it up. |
 | [`docs/ROADMAP.md`](ROADMAP.md) | From a single-shop catalog tool to a production store: what is built, what is next, and what is the maintainer's to do. The decision behind it is [ADR 0001](adr/0001-django-postgres-and-commerce.md). |
+| [`docs/sales-channels.md`](sales-channels.md) | How the shop's stock is listed on Shopify, eBay, AbeBooks and Biblio: what each channel needs and where to get it, what happens when a copy sells, how a copy sold twice is handled, the webhook addresses to register, and what a person still… |
 
 ### `docs/adr/`
 

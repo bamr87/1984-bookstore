@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "bookstore.catalog",
     "bookstore.inventory",
     "bookstore.sales",
+    "bookstore.channels",
     "bookstore.intake",
     "bookstore.enrich",
     "bookstore.market",
@@ -109,6 +110,10 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TIMEZONE = "UTC"
 CELERY_BEAT_SCHEDULE = {
     "release-expired-holds": {"task": "sales.release_expired_holds", "schedule": 60.0},
+    # The sales channels (docs/sales-channels.md): orders polled from eBay and AbeBooks, and every channel
+    # reconciled with the shop's stock (Biblio's file is sent then, when something changed).
+    "channels-poll-orders": {"task": "channels.poll_orders", "schedule": 5 * 60.0},
+    "channels-reconcile": {"task": "channels.reconcile_all", "schedule": 15 * 60.0},
 }
 
 # -- passwords and accounts ----------------------------------------------------------------------------
