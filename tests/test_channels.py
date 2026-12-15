@@ -281,3 +281,12 @@ def test_an_answer_not_shaped_as_documented_is_recorded_not_raised(channels, sto
     assert services.sync_copy(stock["a"]["id"], ["ebay", "abebooks"]) == {"ebay": "error", "abebooks": "listed"}
     failed = listing(stock["a"]["sku"], "ebay")
     assert failed.status == "error" and "unexpected answer: KeyError" in failed.error
+
+
+def test_a_regrade_reaches_the_listings_at_once(channels, stock, django_capture_on_commit_callbacks):
+    sku = stock["c"]["sku"]
+    services.sync_copy(stock["c"]["id"], ["shopify"])
+    before = len([op for op, _ in channels.shopify.calls if op == "productSet"])
+    with django_capture_on_commit_callbacks(execute=True):
+        inventory.set_condition(sku, "fair")
+    assert len([op for op, _ in channels.shopify.calls if op == "productSet"]) == before + 1

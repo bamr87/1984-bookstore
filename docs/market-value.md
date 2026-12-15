@@ -6,6 +6,8 @@ The inventory cards say what the shop paid and charged in 1978–84. They don't 
 
 Every value is an estimate for a used copy in ordinary condition, built from sellers' prices. It is a starting point for pricing a copy, not an appraisal.
 
+The code is the market app: `src/bookstore/market/services.py` (the sources, collecting and valuing), `rarity.py` (the signs of rarity), `api.py` (the endpoints) and the `bookstore market` command (`market/management/commands/market.py`).
+
 ## Where the prices come from
 
 | Source (`BOOKSTORE_MARKET_SOURCES`) | What it gives | Needs |
@@ -58,7 +60,7 @@ The book's condition is not considered. A fine first printing and a reading copy
 
 ## Signs of rarity
 
-`rarity.py` reads each book's signs of being rare from what the catalog already holds, with the points each sign adds and a sentence that says why:
+`bookstore.market.rarity` reads each book's signs of being rare from what the catalog already holds, with the points each sign adds and a sentence that says why:
 
 | Sign | Points |
 | --- | --- |
@@ -73,7 +75,7 @@ The book's condition is not considered. A fine first printing and a reading copy
 
 A score of 60 or more reads **rare**, and 35 or more **scarce**. The edition count is `books.edition_count`, summed over Open Library's duplicate records of the work by `bookstore enrich`. Rarity is worked out again each time the books are valued, and kept in `book_rarity`.
 
-These are signs, not an appraisal. A rare-looking book is one to check by hand before pricing: its printing, its condition, a dust jacket, a signature. The asking prices that `market.py` sets aside from the value are one of the signs, which is the use they have.
+These are signs, not an appraisal. A rare-looking book is one to check by hand before pricing: its printing, its condition, a dust jacket, a signature. The asking prices that `market.services` sets aside from the value are one of the signs, which is the use they have.
 
 Rarity shows on book pages, as a pill on search results and Browse tiles, in Browse (a filter, a sort and a grouping), as `rarity:rare` and `rarity:scarce` in the search box, in Insights ("Possibly rare"), in `bookstore market rare`, in the CSV export, in the MCP tools and on the graph's `ShopBook` nodes.
 
@@ -85,7 +87,7 @@ Rarity shows on book pages, as a pill on search results and Browse tiles, in Bro
 | `market_isbns` | Which ISBNs price which book, and how each relates to it |
 | `book_values` | Each book's value: the figure, a low and a high, the currency, the basis (`edition`, `work`, `title`, `similar`), the confidence, how many prices and copies it rests on, the explanation and the detail. It is rebuilt whenever books are valued |
 
-Migration 5 adds these tables. A merge moves a dropped book's title-search prices to the book it is merged into. `bookstore market collect` writes one `market.collected` event per run.
+The market app's models are these tables (`src/bookstore/market/models.py`), in the shop's Postgres database. A merge moves a dropped book's title-search prices to the book it is merged into. Every collection writes one `market.collected` event to the audit trail, with how many were asked, found and valued; a refresh of one book (the command's `--book`, or the API) carries that book's id and the account that asked. `book_rarity` holds each book's signs, rebuilt with the values.
 
 ## Collecting
 
@@ -99,13 +101,13 @@ bookstore market show 308                # a book's value, its explanation, the 
 bookstore market summary                 # coverage, totals, the books worth most
 ```
 
-Better World Books is asked about one ISBN a second (`BOOKSTORE_REQUEST_INTERVAL`), so a catalog of a few thousand books takes about an hour the first time. Prices are saved as they come in, so a run can be stopped and started again. A source that answers 401, 403 or 429 is skipped for the rest of the run. With `--offline` (or `BOOKSTORE_OFFLINE`), nothing is asked.
+Better World Books is asked about one ISBN a second (`BOOKSTORE_REQUEST_INTERVAL`), so a catalog of a few thousand books takes about an hour the first time. Prices are saved as they come in, so a run can be stopped and started again. A source that answers 401, 403 or 429 is skipped for the rest of the run. With `bookstore market collect --offline` (or `BOOKSTORE_OFFLINE`), nothing is asked.
 
-On a book's page, "Check prices now" asks the sources about that book alone (`POST /api/v1/books/{id}/market`). The database is locked only while prices are saved, not while the sources are asked.
+On a book's page, "Check prices now" asks the sources about that book alone (`POST /api/v1/books/{id}/market`, staff only). No database transaction is held while a source is being asked: each answer is saved as it comes in. Two valuations at once, a command and a refresh, take turns at rewriting `book_values` and `book_rarity` instead of interleaving.
 
 ## Base price and total
 
-Every book carries the shop's base price beside its estimated value. It is $19.84 unless `BOOKSTORE_BASE_PRICE` says otherwise, and 0 turns it off. The **total** is the two added: `book_values.base_cents` and `book_values.total_cents` (migration 8). The total is a column SQLite computes, so every sum and sort agrees with its parts. Valuing again, with `bookstore market value` or after a collection, writes the current base price.
+Every book carries the shop's base price beside its estimated value. It is $19.84 unless `BOOKSTORE_BASE_PRICE` says otherwise, and 0 turns it off. The **total** is the two added: `book_values.base_cents` and `book_values.total_cents`. The total is a generated column Postgres computes, so every sum and sort agrees with its parts. Valuing again, with `bookstore market value` or after a collection, writes the current base price.
 
 The total shows on Browse tiles and search results ("$26.90", with "?" when the value's confidence is low), in Browse's list, on the book page (where it is also the suggested price when receiving copies), in Insights, in `report summary`, `report by` and `market summary`, in the CSV export (`base_price`, `total`), in the API and MCP tools, and on the graph's `ShopBook` nodes. On the catalog, one copy of each of the 3,380 books comes to $98,907.51: $31,848.31 of estimated value and $67,059.20 of base prices.
 

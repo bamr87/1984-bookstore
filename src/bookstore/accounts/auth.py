@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hmac
-
 from django.utils import timezone
 from rest_framework import authentication, exceptions
 
@@ -30,7 +28,7 @@ class ApiKeyAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("that is not an API key this shop issued")
         prefix, secret = parsed
         key = ApiKey.objects.select_related("user").filter(prefix=prefix, revoked_at__isnull=True).first()
-        if key is None or not hmac.compare_digest(key.digest, ApiKey.hash(secret)) or not key.user.is_active:
+        if key is None or not key.matches(secret) or not key.user.is_active:
             raise exceptions.AuthenticationFailed("the API key is wrong or revoked")
         if key.last_used_at is None or (timezone.now() - key.last_used_at).total_seconds() > 300:
             ApiKey.objects.filter(pk=key.pk).update(last_used_at=timezone.now())

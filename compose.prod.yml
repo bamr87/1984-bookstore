@@ -70,6 +70,7 @@ services:
     <<: *app
     command: ["python", "-m", "bookstore", "migrate", "--noinput"]
     restart: "no"
+    healthcheck: { disable: true }
 
   app:
     <<: *app
@@ -82,6 +83,12 @@ services:
   worker:
     <<: *app
     command: ["celery", "-A", "bookstore", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    healthcheck:   # the image's check is the web's; a worker answers Celery's ping instead
+      test: ["CMD-SHELL", "celery -A bookstore inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -89,6 +96,7 @@ services:
   beat:
     <<: *app
     command: ["celery", "-A", "bookstore", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck: { disable: true }
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

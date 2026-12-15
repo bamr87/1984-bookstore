@@ -1,3 +1,13 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Signed out · {{ SHOP_NAME }}{% endblock %}
-{% block main %}<section class="panel narrow"><h1>Signed out</h1><p><a href="{% url 'login' %}">Sign in again</a></p></section>{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'brand/marks.css' %}">{% endblock %}
+{% block header %}{% include "brand/masthead.html" %}{% endblock %}
+{% block main %}
+<section class="panel narrow">
+  <h1>Signed out</h1>
+  <p>You have signed out. <span class="wink">Your session has been vaporized.</span></p>
+  <p><a href="{% url 'login' %}">Sign in again</a></p>
+</section>
+{% endblock %}
+{% block footer %}<footer class="footer"><p class="slogans"><span>The past is in stock</span><span>Old is new</span><span>Reading is freedom</span></p></footer>{% endblock %}

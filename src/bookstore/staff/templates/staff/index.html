@@ -1,0 +1,179 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ SHOP_NAME }}</title>
+  <meta name="description" content="1984 Bookstore: the shop's books, shelved in 1984 and back from the memory hole. Search, browse, scan and value every one.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fbf8f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1f1b" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'brand/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'brand/marks.css' %}">
+  <link rel="stylesheet" href="{% static 'staff/app.css' %}">
+  <script src="{% static 'staff/app.js' %}" nonce="{{ csp_nonce }}" defer></script>
+</head>
+<body data-login="{% url 'login' %}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="masthead">
+      <h1 class="brand">{% include "brand/wordmark.html" %}<span class="sr-only">{{ SHOP_NAME }}</span></h1>
+      <p class="tagline">Back from the memory hole.</p>
+    </div>
+    <nav aria-label="Sections">
+      <button type="button" data-view="search" aria-current="page">Search</button>
+      <button type="button" data-view="browse">Browse</button>
+      <button type="button" data-view="ask">Ask</button>
+      <button type="button" data-view="scan">Scan</button>
+      <button type="button" data-view="review">Review <span class="badge" id="review-count" hidden></span></button>
+      <button type="button" data-view="stock">Stock</button>
+      <button type="button" data-view="insights">Insights</button>
+      <a class="navlink" href="{% url 'till' %}">Till</a>
+    </nav>
+    <form class="who" method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'login' %}">
+      <span class="meta">Signed in as <b>{{ person }}</b></span>
+      <button type="submit" class="ghost small">Sign out</button>
+    </form>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="view-search" class="view" aria-labelledby="h-search">
+      <h2 id="h-search" class="sr-only">Search</h2>
+      <form id="search-form" class="row" role="search">
+        <label class="grow"><span class="sr-only">Search the catalog</span>
+          <input id="q" name="q" type="search" autocomplete="off" maxlength="500" placeholder="Title, author, ISBN — or author:austen tag:signed in:Fiction year:1900-1950 value:20- rarity:rare">
+        </label>
+        <label class="check"><input id="in-stock" type="checkbox"> In stock</label>
+        <label>Match <select id="mode"><option value="words">words</option><option value="meaning">meaning (AI)</option><option value="inside">words inside the books</option></select></label>
+        <button type="submit">Search</button>
+      </form>
+      <p id="search-meta" class="meta" aria-live="polite"></p>
+      <ul id="results" class="cards"></ul>
+      <button type="button" id="more" class="ghost" hidden>More results</button>
+    </section>
+
+    <section id="view-browse" class="view" hidden aria-labelledby="h-browse">
+      <h2 id="h-browse" class="sr-only">Browse the catalog</h2>
+      <form id="browse-form" class="row browse-bar" role="search">
+        <label class="grow"><span class="sr-only">Filter the catalog</span>
+          <input id="bq" type="search" autocomplete="off" maxlength="500" placeholder="Filter by title, author, ISBN — or author:austen year:1900-1950 value:10-">
+        </label>
+        <label>Sort
+          <select id="bsort">
+            <option value="title">Title</option><option value="author">Author</option><option value="year">Year published</option>
+            <option value="publisher">Publisher</option><option value="value">Market value</option><option value="added">Recently added</option>
+            <option value="rarity">Rarity</option><option value="relevance">Best match</option>
+          </select>
+        </label>
+        <button type="button" id="border" class="ghost dir">↑</button>
+        <label>Group
+          <select id="bgroup">
+            <option value="">None</option><option value="letter">First letter</option><option value="author">Author</option>
+            <option value="section">Shelf section</option><option value="publisher">Publisher</option><option value="decade">Decade</option>
+            <option value="binding">Binding</option><option value="value">Market value</option><option value="rarity">Rarity</option>
+          </select>
+        </label>
+        <div class="seg" role="group" aria-label="Show as">
+          <button type="button" data-bview="grid" aria-pressed="true">Grid</button><button type="button" data-bview="list" aria-pressed="false">List</button>
+        </div>
+      </form>
+      <div id="bactive" class="chips active-filters" aria-label="Filters in force"></div>
+      <div class="browse">
+        <aside class="bfacets" aria-label="Filters">
+          <details id="bfilters" open><summary>Filters</summary><div id="bfacets"></div></details>
+        </aside>
+        <div class="bmain">
+          <p id="bmeta" class="meta" aria-live="polite"></p>
+          <div id="bjump" class="chips jump" hidden></div>
+          <div id="blist"></div>
+          <div class="row"><button type="button" id="bmore" class="ghost" hidden>Load more</button></div>
+          <div id="bsentinel" aria-hidden="true"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-ask" class="view" hidden aria-labelledby="h-ask">
+      <h2 id="h-ask">Ask the catalog</h2>
+      <p class="meta">A local AI model answers from the shop's own books and cites them. It can be wrong: check the books it names.</p>
+      <form id="ask-form" class="stack">
+        <label>Question <textarea id="question" rows="3" maxlength="1000" placeholder="Which books do we have about mythology and religion? What did we stock by Jane Austen, and when did it arrive?"></textarea></label>
+        <div class="row"><button type="submit">Ask</button></div>
+      </form>
+      <div id="answer" aria-live="polite"></div>
+    </section>
+
+    <section id="view-book" class="view" hidden aria-live="polite"></section>
+
+    <section id="view-scan" class="view" hidden aria-labelledby="h-scan">
+      <h2 id="h-scan">Scan</h2>
+      <p class="meta">Point a barcode scanner at this box (it types the ISBN and Enter), type an ISBN, or upload a photo of the back cover.</p>
+      <form id="scan-form" class="stack">
+        <label>ISBN or barcode <input id="code" name="code" inputmode="numeric" autocomplete="off" required></label>
+        <fieldset class="row">
+          <legend>Receiving stock? (leave copies at 0 to catalog only)</legend>
+          <label>Copies <input id="receive" type="number" min="0" max="500" value="0"></label>
+          <label>Price <input id="price" placeholder="3.50" inputmode="decimal"></label>
+          <label>Condition
+            <select id="condition"><option>new</option><option>fine</option><option>very_good</option><option selected>good</option><option>fair</option><option>poor</option></select>
+          </label>
+          <label>Shelf <input id="location" placeholder="Fiction/British" list="location-list"></label>
+          <datalist id="location-list"></datalist>
+        </fieldset>
+        <div class="row"><button type="submit">Scan</button>
+          <label class="file">Photo of a barcode <input id="photo" type="file" accept="image/*" capture="environment"></label></div>
+      </form>
+      <ol id="scan-log" class="log" aria-live="polite"></ol>
+    </section>
+
+    <section id="view-review" class="view" hidden aria-labelledby="h-review">
+      <h2 id="h-review">Review</h2>
+      <p class="eyebrow">Records awaiting rectification</p>
+      <p class="meta">Scans whose match was not certain. Pick the right book, catalog it as scanned, or set it aside.</p>
+      <ul id="review-list" class="cards"></ul>
+    </section>
+
+    <section id="view-stock" class="view" hidden aria-labelledby="h-stock">
+      <h2 id="h-stock">Stock</h2>
+      <form id="stock-form" class="row">
+        <label>Status
+          <select id="stock-status"><option value="in_stock">in stock</option><option value="reserved">reserved</option><option value="sold">sold</option><option value="withdrawn">withdrawn</option><option value="">all</option></select>
+        </label>
+        <label>Shelf <input id="stock-location" list="location-list"></label>
+        <button type="submit">Show</button>
+        <a class="ghost button" href="{% url 'export' 'copies.csv' %}">Export CSV</a>
+      </form>
+      <div class="table-wrap"><table id="stock-table"><thead><tr><th>SKU</th><th>Title</th><th>Condition</th><th>Price</th><th>Shelf</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody></tbody></table></div>
+      <h3>Shelves</h3>
+      <ul id="shelves" class="tree"></ul>
+    </section>
+
+    <section id="view-insights" class="view" hidden aria-labelledby="h-insights">
+      <h2 id="h-insights">Insights</h2>
+      <div id="kpis" class="kpis"></div>
+      <div class="grid2">
+        <div><h3>By <select id="by" aria-label="Group the table by"><option>subject</option><option>author</option><option>location</option><option>decade</option><option>condition</option><option>binding</option><option>publisher</option><option>source</option></select></h3>
+          <div class="table-wrap"><table id="by-table"><thead><tr><th>Group</th><th>Titles</th><th>In stock</th><th>Value</th><th>Sold</th><th>Market value</th><th>Total</th></tr></thead><tbody></tbody></table></div></div>
+        <div><h3>Shelf age</h3><div id="aging" class="bars"></div>
+          <h3>Sales by month</h3><div id="sales" class="bars"></div>
+          <h3>Catalog quality</h3><ul id="quality" class="plain"></ul>
+          <h3>Worth most (market estimate)</h3><ol id="valuable"></ol>
+          <h3>Possibly rare (signs, not an appraisal)</h3><ol id="rarest"></ol></div>
+      </div>
+    </section>
+
+    <section id="view-missing" class="view missing" hidden aria-labelledby="h-missing">
+      <h2 id="h-missing">Not found</h2>
+      <p id="missing-what"></p>
+      <p class="wink" id="missing-wink">This page has been vaporized.</p>
+      <p><a href="#search">Back to Search</a></p>
+    </section>
+  </main>
+  <footer class="foot">
+    <p class="slogans"><span>The past is in stock</span><span>Old is new</span><span>Reading is freedom</span></p>
+  </footer>
+  <p id="toast" class="toast" role="status" hidden></p>
+</body>
+</html>

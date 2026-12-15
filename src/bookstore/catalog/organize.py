@@ -94,8 +94,8 @@ def collection(name: str) -> dict[str, Any]:
 
 
 def collections() -> list[dict[str, Any]]:
-    rows = Collection.objects.annotate(books=Count("entries")).order_by(Lower("name"))
-    return [{"id": c.id, "name": c.name, "description": c.description, "public": c.public, "books": c.books} for c in rows]
+    rows = Collection.objects.annotate(entry_count=Count("entries")).order_by(Lower("name"))
+    return [{"id": c.id, "name": c.name, "description": c.description, "public": c.public, "books": c.entry_count} for c in rows]
 
 
 def add_to_collection(name: str, *book_ids: int) -> dict[str, Any]:

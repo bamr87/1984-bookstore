@@ -24,6 +24,7 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
     path("staff/till/", include("bookstore.sales.urls")),
     path("staff/", include("bookstore.staff.urls")),
+    path("covers/", include("bookstore.enrich.urls")),
 ]
 
 if settings.DEBUG:

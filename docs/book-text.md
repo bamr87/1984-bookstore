@@ -36,17 +36,21 @@ A catalog record says what a book is. Its pages say what is in it: the chapters,
 
 `bookstore text show 42` lists what came in, `bookstore text read 42 --chapter 1` prints a chapter, and `bookstore text remove 42 mansfield` detaches a document.
 
+The integration is staff-only, like the rest of the API: ocrmd's destination must send an API key (`bookstore apikey issue EMAIL ocrmd`) as `Authorization: Bearer bk_…` or `X-API-Key: bk_…`. Envelope version 1 is the one accepted. A page that cannot be tied to one book (by the book id or ISBN in its options, the document's ISBN, an earlier import of the document, or a title and author that leave no doubt) is refused with the reason (422), and so is a region rather than a whole page.
+
+The code is the library app: `src/bookstore/library/services.py` (exports, chapters, the copyright page, search inside), `api.py` (the endpoints and ocrmd's destination) and the `bookstore text` command (`library/management/commands/text.py`).
+
 ## What is kept
 
 | Table | Holds |
 | --- | --- |
 | `book_texts` | One scanned document per row: its book, its ocrmd slug, ocrmd's catalogue entry, the page count, and the copyright-page facts |
-| `book_pages` | Each page: ocrmd's Markdown as written (`markdown`); a plain version for search and embeddings (`text`, with each disagreement read as the model's reading, and the footnotes, figure references, heading marks and bold marks dropped); its page label, chapter, section, verification status, agreement, unresolved count, and role (`copyright`, `contents`) |
-| `book_pages_fts` | FTS5 over the plain text and the chapter, kept in step by triggers |
+| `book_pages` | Each page: ocrmd's Markdown as written (`markdown`); a plain version for search and embeddings (the `text` column, the model's `body`, with each disagreement read as the model's reading, and the footnotes, figure references, heading marks and bold marks dropped); its page label, chapter, section, verification status, agreement, unresolved count, and role (`copyright`, `contents`) |
+| `book_pages.search_vector` | A full-text vector over the plain text and, weighted above it, the chapter (Postgres's `english` configuration): a generated column the database keeps in step, with a GIN index |
 | `book_chapters` | Runs of pages under one chapter heading, with page ranges and word counts. The pages before the first heading are the front matter |
 | `page_embeddings` | Each readable page's embedding, for search by meaning and Ask |
 
-These tables are migration 4. Merging two books moves the text, and deleting a book removes it. Every import, page and removal writes an event (`book.text_imported`, `book.text_page_received`, `book.text_removed`).
+These tables are the library app's models (`src/bookstore/library/models.py`), in the shop's Postgres database. Merging two books moves the text, and deleting a book removes it. Every import, page and removal writes an event (`book.text_imported`, `book.text_page_received`, `book.text_removed`).
 
 Chapters come from ocrmd's model pass, which reads a page's chapter heading, and `ocrmd build`, which carries it across pages without one. An OCR-only scan has no chapters: it is all front matter until `ocrmd verify` runs. A page sent through Send carries no chapter, because ocrmd's envelope does not include one. A later full import fills it in.
 
@@ -74,7 +78,7 @@ Either kind of evidence lets the top edition be **probable**. Two printed ISBNs,
 
 ## Finding things inside the books
 
-- **Words:** `bookstore text search huntingdon`, `GET /api/v1/search/inside?q=` (`&book=` for one book), or Search with "words inside the books" in the web app. Every word must appear, each as a prefix, and the best pages come first. A snippet marks the matched words.
+- **Words:** `bookstore text search huntingdon`, `GET /api/v1/search/inside?q=` (`&book=` for one book), or Search with "words inside the books" in the web app. Every word must appear, matched by its English stem ("captivate" finds "captivated"), and the best pages come first, a match in the chapter heading counting for more. Quoted phrases, `or` and `-word` work as in a web search. A snippet marks the matched words.
 - **Meaning:** `bookstore embed` embeds every readable page as well as the books (`--no-pages` skips them). It skips illegible, suspect and blank pages, and it only re-embeds pages whose text changed. Then use `bookstore text search --meaning`, or `GET /api/v1/search/inside?mode=meaning`.
 - **Ask:** questions draw on pages too, by meaning where pages are embedded and by words. Up to three passages per book go to the model with their page labels, and the answer comes back with the passages from the books it cited.
 - **The book page** gets an "Inside the book" panel: the copyright-page facts, how well the pages were read, the chapters with a Read button each, a search box for this book, and a page reader.
@@ -89,6 +93,6 @@ The text of a book belongs to its publisher. bookstore keeps it for the shop's o
 - the reader serves 20 pages at a time, and the MCP tools 10;
 - the Ask prompt tells the model to quote briefly and cite the page.
 
-The app has no authentication in 0.1 and binds to 127.0.0.1 (see [SECURITY.md](../SECURITY.md)). Keep it that way on any machine that holds scanned books.
+Every endpoint that serves the text is staff-only: a staff account's session, or an API key. The MCP server opens the database read-only.
 
 Page images stay in ocrmd. A destination receives the text and a link back to the photograph, never the photograph itself: that is ocrmd's rule, so that a receiver cannot re-read a page with a single pass and overrule the cross-check. ocrmd sends page images to the vision model it is configured with (Claude by default); without credentials it runs OCR only, and nothing leaves the machine.
