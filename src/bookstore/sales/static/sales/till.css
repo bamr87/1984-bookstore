@@ -1,0 +1,33 @@
+/* The till. Colours come only from brand/tokens.css. */
+.till-head { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.till-title { font: 700 1rem var(--fleet-font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--fleet-color-accent); }
+.till-who { margin-left: auto; color: var(--fleet-color-ink-muted); }
+.till-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); align-items: start; }
+.till-grid .returns { grid-column: 1 / -1; }
+@media (max-width: 52rem) { .till-grid { grid-template-columns: 1fr; } }
+.ticket-top { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.ticket-top h1 { margin: 0 0 .75rem; font-size: 1.25rem; }
+.mono { font-family: var(--fleet-font-mono); }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; }
+.scan input { flex: 1 1 14rem; font: 1.25rem var(--fleet-font-mono); }
+.choices { list-style: none; padding: 0; display: grid; gap: .35rem; }
+.table-wrap { overflow-x: auto; margin-top: .75rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--fleet-color-border); vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--fleet-font-mono); }
+.totals { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; margin: 0 0 1rem; }
+.totals dd { margin: 0; }
+.totals .total { font-weight: 700; font-size: 1.15rem; border-top: 1px solid var(--fleet-color-border); padding-top: .35rem; }
+.totals .due { font-weight: 700; color: var(--fleet-color-accent); }
+.methods { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .5rem; }
+label.check { display: inline-flex; align-items: center; gap: .35rem; }
+.pay fieldset { display: grid; gap: .4rem; border: 1px solid var(--fleet-color-border); border-radius: var(--fleet-radius-base); }
+button.ghost { background: transparent; color: var(--fleet-color-primary); }
+button.small { padding: .2rem .6rem; font-size: .875rem; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.complete { width: 100%; margin: 1rem 0 .5rem; font-size: 1.15rem; padding: .75rem; }
+.change { font: 700 1.25rem var(--fleet-font-mono); color: var(--fleet-color-success); min-height: 1.5rem; }
+.status.error { color: var(--fleet-color-danger); }
+.status.ok { color: var(--fleet-color-success); }
+.meta { color: var(--fleet-color-ink-muted); font-size: .9rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

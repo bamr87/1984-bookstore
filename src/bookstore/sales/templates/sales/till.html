@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Till · {{ SHOP_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'sales/till.css' %}">{% endblock %}
+{% block body_class %}till{% endblock %}
+{% block header %}
+<header class="masthead till-head">
+  <a class="wordmark" href="/staff/">{{ SHOP_NAME }}</a>
+  <span class="till-title">Till</span>
+  <span class="till-who">{{ request.user.name|default:request.user.email }}</span>
+  <a href="/staff/">Workbench</a>
+</header>
+{% endblock %}
+{% block main %}
+<div class="till-grid" id="till" data-can-refund="{{ can_refund|yesno:'true,false' }}" data-tax-rate="{{ tax_rate }}">
+  <section class="panel ticket" aria-labelledby="ticket-title">
+    <div class="ticket-top">
+      <h1 id="ticket-title">Sale <span id="ticket-number" class="mono"></span></h1>
+      <button type="button" id="new-sale" class="ghost">New sale</button>
+    </div>
+    <form id="scan-form" class="scan" autocomplete="off">
+      <label for="scan">Scan a SKU or ISBN</label>
+      <div class="row">
+        <input id="scan" name="code" inputmode="text" autofocus required>
+        <button type="submit">Add</button>
+      </div>
+    </form>
+    <ul id="choices" class="choices" aria-live="polite"></ul>
+    <div class="table-wrap">
+      <table id="lines" aria-describedby="ticket-title">
+        <thead><tr><th scope="col">Book</th><th scope="col">SKU</th><th scope="col">Condition</th><th scope="col" class="num">Price</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="empty" class="meta">Nothing on this sale yet.</p>
+  </section>
+
+  <section class="panel tender" aria-labelledby="tender-title">
+    <h2 id="tender-title">Payment</h2>
+    <dl class="totals">
+      <dt>Subtotal</dt><dd id="t-subtotal" class="num">0.00</dd>
+      <dt>Discount</dt><dd id="t-discount" class="num">0.00</dd>
+      <dt>Tax{% if tax_rate %} ({{ tax_rate }}%){% endif %}</dt><dd id="t-tax" class="num">0.00</dd>
+      <dt class="total">Total</dt><dd id="t-total" class="num total">0.00</dd>
+      <dt>Paid</dt><dd id="t-paid" class="num">0.00</dd>
+      <dt class="due">Due</dt><dd id="t-due" class="num due">0.00</dd>
+    </dl>
+    <form id="discount-form" class="row">
+      <label for="discount">Discount</label>
+      <input id="discount" name="discount" inputmode="decimal" placeholder="2.00 or 10%">
+      <button type="submit" class="ghost">Apply</button>
+    </form>
+    <form id="pay-form" class="pay">
+      <fieldset>
+        <legend>Take payment</legend>
+        <div class="methods">
+          {% for value, label in methods %}<label class="check"><input type="radio" name="method" value="{{ value }}"{% if forloop.first %} checked{% endif %}> {{ label }}</label>{% endfor %}
+        </div>
+        <label for="amount" id="amount-label">Cash handed over</label>
+        <input id="amount" name="amount" inputmode="decimal" placeholder="20.00">
+        <label for="reference">Reference (card slip, check number)</label>
+        <input id="reference" name="reference" maxlength="200">
+        <button type="submit">Take payment</button>
+      </fieldset>
+    </form>
+    <p id="change" class="change" aria-live="assertive"></p>
+    <button type="button" id="complete" class="complete" disabled>Complete sale</button>
+    <button type="button" id="cancel" class="ghost">Cancel sale</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p id="receipt" class="meta"></p>
+  </section>
+
+  {% if can_refund %}
+  <section class="panel returns" aria-labelledby="returns-title">
+    <h2 id="returns-title">Return</h2>
+    <form id="return-form" class="row" autocomplete="off">
+      <label for="return-sku">SKU of the copy coming back</label>
+      <input id="return-sku" name="sku" required>
+      <label class="check"><input type="checkbox" id="restock" checked> Back on the shelf</label>
+      <button type="submit" class="ghost">Refund it</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'sales/till.js' %}" nonce="{{ csp_nonce }}" defer></script>{% endblock %}

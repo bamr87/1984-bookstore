@@ -63,6 +63,21 @@ def _list(value: str | None) -> tuple[str, ...]:
     return tuple(v.strip() for v in (value or "").split(",") if v.strip())
 
 
+def _rate(text: str | None) -> int:
+    """BOOKSTORE_POS_TAX_RATE ("8.25", a percent) as basis points (825)."""
+    if text is None or not text.strip():
+        return 0
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        rate = Decimal(text.strip().rstrip("%"))
+    except InvalidOperation as exc:
+        raise ConfigError(f"BOOKSTORE_POS_TAX_RATE is not a percent: {text!r}") from exc
+    if not Decimal(0) <= rate < Decimal(100) or rate != rate.quantize(Decimal("0.01")):
+        raise ConfigError(f"BOOKSTORE_POS_TAX_RATE must be a percent from 0 to 99.99 with at most two decimals, not {text!r}")
+    return int(rate * 100)
+
+
 def _path(value: str | None) -> Path | None:
     return Path(value).expanduser() if value else None
 
@@ -117,6 +132,13 @@ class Settings:
     ebay_client_secret: str | None = None
     ebay_marketplace: str = "EBAY_US"
     base_price_cents: int = 1984             # the shop's base price, added to every book's estimated value for its total
+    # -- selling ---------------------------------------------------------------------------------------
+    pos_tax_basis_points: int = 0            # BOOKSTORE_POS_TAX_RATE ("8.25" percent) as basis points: the till's sales tax
+    till_hold_minutes: int = 240             # a till ticket holds its copies this long before they go back on the shelf
+    checkout_hold_minutes: int = 30          # a web checkout holds its copies this long
+    shop_address: tuple[str, ...] = ()       # BOOKSTORE_SHOP_ADDRESS, lines separated by "|": printed on receipts
+    shop_phone: str = ""
+    receipt_note: str = "Returns within 14 days with this receipt."
 
     @property
     def production(self) -> bool:
@@ -204,6 +226,12 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv: Path | None = Pa
         ebay_client_secret=env.get("BOOKSTORE_EBAY_CLIENT_SECRET") or None,
         ebay_marketplace=env.get("BOOKSTORE_EBAY_MARKETPLACE") or "EBAY_US",
         base_price_cents=_base_price(env.get("BOOKSTORE_BASE_PRICE")),
+        pos_tax_basis_points=_rate(env.get("BOOKSTORE_POS_TAX_RATE")),
+        till_hold_minutes=int(env.get("BOOKSTORE_TILL_HOLD_MINUTES", 240)),
+        checkout_hold_minutes=int(env.get("BOOKSTORE_CHECKOUT_HOLD_MINUTES", 30)),
+        shop_address=tuple(line.strip() for line in (env.get("BOOKSTORE_SHOP_ADDRESS") or "").split("|") if line.strip()),
+        shop_phone=env.get("BOOKSTORE_SHOP_PHONE") or "",
+        receipt_note=env.get("BOOKSTORE_RECEIPT_NOTE") or Settings.receipt_note,
     )
     if not 0 < settings.review_floor <= settings.auto_accept <= 1:
         raise ConfigError("need 0 < BOOKSTORE_REVIEW_FLOOR <= BOOKSTORE_AUTO_ACCEPT <= 1")

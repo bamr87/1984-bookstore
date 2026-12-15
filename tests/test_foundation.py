@@ -97,7 +97,8 @@ def test_books_and_copies_over_the_api(api):
     first = api.get("/api/v1/copies?limit=1").json()
     assert len(first["items"]) == 1 and first["next_cursor"] == first["items"][0]["id"]
     events = api.get("/api/v1/events").json()["items"]
-    assert events[0]["kind"] == "copy.sold" and events[0]["actor"] == "clerk@example.com"
+    sold = next(e for e in events if e["kind"] == "copy.sold")
+    assert sold["actor"] == "clerk@example.com" and sold["order_id"] and {"order.placed", "order.fulfilled"} <= {e["kind"] for e in events}
     assert api.post(f"/api/v1/copies/{b['sku']}/withdraw", {"reason": "torn"}, format="json").json()["status"] == "withdrawn"
 
 

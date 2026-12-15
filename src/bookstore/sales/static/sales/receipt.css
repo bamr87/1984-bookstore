@@ -1,0 +1,17 @@
+/* A receipt for an 80 mm roll printer, and a plain page on screen. Colours come only from brand/tokens.css. */
+body { margin: 0; background: var(--fleet-color-bg); color: var(--fleet-color-ink); font: 13px/1.4 var(--fleet-font-mono); }
+.receipt { max-width: 72mm; margin: 1rem auto; padding: 0 2mm; }
+h1 { font-size: 15px; text-align: center; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .25rem; }
+.addr, .motto, .note { text-align: center; margin: 0; }
+.meta { color: var(--fleet-color-ink-muted); margin: .5rem 0; text-align: center; }
+table { width: 100%; border-collapse: collapse; margin: .5rem 0; border-top: 1px dashed var(--fleet-color-ink); }
+td { padding: .2rem 0; vertical-align: top; }
+td .meta { text-align: left; font-size: 11px; margin: 0; }
+.num { text-align: right; white-space: nowrap; }
+dl { display: grid; grid-template-columns: 1fr auto; margin: 0; border-top: 1px dashed var(--fleet-color-ink); padding-top: .25rem; }
+dd { margin: 0; }
+.total { font-weight: 700; }
+.note { margin-top: .75rem; }
+.motto { margin-top: .5rem; text-transform: uppercase; letter-spacing: .1em; font-size: 11px; }
+.noprint { text-align: center; margin-top: 1rem; }
+@media print { .noprint { display: none; } body { background: none; color: var(--fleet-color-ink); } .receipt { margin: 0; } @page { size: 80mm auto; margin: 2mm; } }
