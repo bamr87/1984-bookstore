@@ -1,0 +1,5 @@
+{% if pager and pager.pages > 1 %}<nav class="pager" aria-label="Pages">
+  {% if pager.previous %}<a href="{{ pager.previous }}" rel="prev">Previous</a>{% endif %}
+  <span>Page {{ pager.page }} of {{ pager.pages }}</span>
+  {% if pager.next %}<a href="{{ pager.next }}" rel="next">Next</a>{% endif %}
+</nav>{% endif %}

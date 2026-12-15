@@ -1,0 +1,9 @@
+{% load store %}<li class="book-card">
+  <a class="book-link" href="{% url 'storefront:book' b.id b.slug %}">
+    {% if b.cover %}<img class="cover" src="{{ b.cover }}" alt="" loading="lazy" width="96" height="144">{% else %}<span class="cover blank" aria-hidden="true"></span>{% endif %}
+    <span class="book-title">{{ b.title }}</span>
+  </a>
+  {% if b.authors %}<p class="meta">{{ b.authors|join:", " }}</p>{% endif %}
+  {% if b.published_year or b.publisher %}<p class="meta">{{ b.published_year|default_if_none:"" }}{% if b.published_year and b.publisher %} · {% endif %}{{ b.publisher|default_if_none:"" }}</p>{% endif %}
+  <p class="stock">{% if b.in_stock and b.price_from is not None %}From {{ b.price_from|price }}{% else %}Not in stock{% endif %}{% if b.rarity %} <span class="pill rarity">{{ b.rarity|capfirst }}</span>{% endif %}</p>
+</li>

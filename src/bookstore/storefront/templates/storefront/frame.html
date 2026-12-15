@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block head %}
+  <link rel="stylesheet" href="{% static 'brand/marks.css' %}">
+  <link rel="stylesheet" href="{% static 'storefront/store.css' %}">
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  {% block meta %}{% endblock %}
+{% endblock %}
+{% block header %}{% with here=request.resolver_match.url_name %}
+<header class="masthead store-head">
+  <a class="brand" href="{% url 'storefront:home' %}">{% include "brand/wordmark.html" %}<span class="sr-only">{{ SHOP_NAME }}</span></a>
+  <p class="tagline">Back from the memory hole.</p>
+  <nav class="store-nav" aria-label="Main">
+    <a href="{% url 'storefront:books' %}"{% if here == 'books' or here == 'search' %} aria-current="page"{% endif %}>Books</a>
+    <a href="{% url 'storefront:inside' %}"{% if here == 'inside' %} aria-current="page"{% endif %}>Inside the books</a>
+    <a href="{% url 'storefront:ask' %}"{% if here == 'ask' %} aria-current="page"{% endif %}>Ask</a>
+    {% if CHECKOUT_OPEN %}<a href="{% url 'storefront:cart' %}"{% if here == 'cart' %} aria-current="page"{% endif %}>Cart{% if CART_COUNT %} ({{ CART_COUNT }}<span class="sr-only"> books</span>){% endif %}</a>{% endif %}
+    {% if user.is_authenticated %}<a href="{% url 'storefront:account' %}"{% if here == 'account' %} aria-current="page"{% endif %}>Account</a>{% else %}<a href="{% url 'account_login' %}">Sign in</a>{% endif %}
+  </nav>
+  <form class="store-search" role="search" method="get" action="{% url 'storefront:search' %}">
+    <label class="sr-only" for="site-q">Search the books</label>
+    <input id="site-q" name="q" type="search" maxlength="200" value="{% if here == 'search' %}{{ request.GET.q }}{% endif %}" placeholder="Title, author or ISBN">
+    <button type="submit">Search</button>
+  </form>
+</header>
+{% endwith %}{% endblock %}
+{% block main %}
+  {% if messages %}<ul class="notices" role="status">{% for message in messages %}<li class="notice {{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+  {% block page %}{% endblock %}
+{% endblock %}
+{% block footer %}
+<footer class="footer">
+  <p class="slogans"><span>The past is in stock</span><span>Old is new</span><span>Reading is freedom</span></p>
+  <p class="foot-links"><a href="{% url 'storefront:books' %}">All books</a> · <a href="{% url 'storefront:inside' %}">Search inside the books</a> · <a href="{% url 'storefront:ask' %}">Ask</a>{% if user.is_authenticated %} · <a href="{% url 'storefront:account' %}">Your account</a>{% endif %}</p>
+</footer>
+{% endblock %}

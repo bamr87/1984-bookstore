@@ -1,0 +1,46 @@
+{% extends "storefront/frame.html" %}
+{% block title %}{{ SHOP_NAME }}: used and rare books{% endblock %}
+{% block meta %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ SHOP_NAME }}">
+  <meta property="og:description" content="Used and rare books, catalogued from the shop's 1978-84 inventory cards.">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ SITE_URL }}/static/brand/social.png">
+{% endblock %}
+{% block page %}
+<section class="hero" aria-labelledby="h-shop">
+  <h1 id="h-shop">Used and rare books</h1>
+  <p class="eyebrow">The shop's 1978–84 records, back on the shelves</p>
+  <p>{{ books }} books catalogued, each with its own page, whether or not a copy is in stock today.</p>
+  <form class="big-search" role="search" method="get" action="{% url 'storefront:search' %}">
+    <label for="home-q">Search the books</label>
+    <span class="row"><input id="home-q" name="q" type="search" maxlength="200" placeholder="Title, author or ISBN"><button type="submit">Search</button></span>
+  </form>
+  <p class="meta"><a href="{% url 'storefront:books' %}">Browse every book</a> · <a href="{% url 'storefront:inside' %}">Search inside the scanned books</a> · <a href="{% url 'storefront:ask' %}">Ask about the books</a></p>
+</section>
+
+<section aria-labelledby="h-new">
+  <h2 id="h-new">New arrivals</h2>
+  <p class="eyebrow">Just back from the memory hole</p>
+  {% if new_arrivals %}<ul class="book-grid">{% for b in new_arrivals %}{% include "storefront/_book.html" %}{% endfor %}</ul>
+  {% else %}<p>No new arrivals yet.</p><p class="wink">The Records Department is still unpacking.</p>{% endif %}
+</section>
+
+{% if rare_finds %}<section aria-labelledby="h-rare">
+  <h2 id="h-rare">Rare finds</h2>
+  <p class="eyebrow">Records the market rarely sees</p>
+  <ul class="book-grid">{% for b in rare_finds %}{% include "storefront/_book.html" %}{% endfor %}</ul>
+  <p><a href="{% url 'storefront:books' %}?rarity=rare">All rare books</a></p>
+</section>{% endif %}
+
+{% if collections %}<section aria-labelledby="h-collections">
+  <h2 id="h-collections">Collections</h2>
+  <ul class="tiles">{% for c in collections %}<li><a href="{% url 'storefront:collection' c.id c.slug %}">{{ c.name }}</a> <span class="meta">{{ c.n }} book{{ c.n|pluralize }}</span>{% if c.description %}<p class="meta">{{ c.description|truncatewords:24 }}</p>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}
+
+{% if sections %}<section aria-labelledby="h-sections">
+  <h2 id="h-sections">The shop's sections</h2>
+  <p class="eyebrow">As the inventory cards filed them</p>
+  <ul class="chips">{% for s in sections %}<li><a href="{% url 'storefront:books' %}?tag={{ s.key|urlencode }}">{{ s.key }}</a> <span class="meta">{{ s.n }}</span></li>{% endfor %}</ul>
+</section>{% endif %}
+{% endblock %}

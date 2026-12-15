@@ -1,0 +1,30 @@
+{% extends "storefront/frame.html" %}
+{% block title %}Search inside the books{% if q %}: {{ q }}{% endif %} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}{% if q %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block page %}
+<h1>Search inside the books{% if one %}: <a href="{% url 'storefront:book' one.id one.slug %}">{{ one.title }}</a>{% endif %}</h1>
+<p>{{ totals.books }} book{{ totals.books|pluralize }} {{ totals.books|pluralize:"has,have" }} been scanned page by page. A search finds the words inside them and shows a few lines around each: at most {{ limits.snippets }} snippets of about {{ limits.words }} words from a book, never a whole page. The text belongs to the books' publishers.</p>
+<form class="row big-search" role="search" method="get" action="{% url 'storefront:inside' %}">
+  {% if one %}<input type="hidden" name="book" value="{{ one.id }}">{% endif %}
+  <label class="sr-only" for="inside-q">Words to find</label>
+  <input id="inside-q" name="q" type="search" maxlength="200" value="{{ q }}" required placeholder="Words, or a phrase in quotes">
+  <button type="submit">Search</button>
+</form>
+{% if found %}
+  <p class="meta" role="status">{{ found.total }} book{{ found.total|pluralize }} with those words</p>
+  {% if found.items %}
+    <ol class="inside-results">{% for item in found.items %}<li>
+      <h2><a href="{% url 'storefront:book' item.book.id item.book.slug %}">{{ item.book.title }}</a></h2>
+      {% if item.book.authors %}<p class="meta">{{ item.book.authors|join:", " }}</p>{% endif %}
+      {% for s in item.snippets %}<figure class="snippet">
+        <blockquote>{% for part in s.segments %}{% if part.mark %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}</blockquote>
+        <figcaption class="meta">Page {{ s.page }}{% if s.chapter %} · {{ s.chapter }}{% endif %}</figcaption>
+      </figure>{% endfor %}
+    </li>{% endfor %}</ol>
+    {% include "storefront/_pager.html" %}
+  {% else %}
+    <p>No pages match.</p>
+    <p class="wink">Those words are still down the memory hole.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

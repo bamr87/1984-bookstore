@@ -1,0 +1,25 @@
+{% extends "storefront/frame.html" %}
+{% block title %}Want list · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block page %}
+<section class="panel narrow">
+{% if done == "confirmed" %}
+  <h1>You are on the list</h1>
+  <p>We will email {{ entry.email }} once when a copy of <a href="{% url 'storefront:book-short' entry.book_id %}">{{ entry.book.title }}</a> comes in.</p>
+{% elif done == "stopped" %}
+  <h1>Taken off the list</h1>
+  <p>We will not email {{ entry.email }} about {{ entry.book.title }}.</p>
+{% elif done == "gone" %}
+  <h1>Not on the list</h1>
+  <p>That address is not on the list for this book.</p>
+{% elif ask == "confirm" %}
+  <h1>Confirm your address</h1>
+  <p>Email {{ entry.email }} once when a copy of {{ entry.book.title }} comes in?</p>
+  <form method="post">{% csrf_token %}<button type="submit">Yes, tell me</button></form>
+{% else %}
+  <h1>Come off the list</h1>
+  <p>Stop emails to {{ entry.email }} about {{ entry.book.title }}?</p>
+  <form method="post">{% csrf_token %}<button type="submit">Take me off</button></form>
+{% endif %}
+</section>
+{% endblock %}

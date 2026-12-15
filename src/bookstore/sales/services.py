@@ -18,7 +18,7 @@ after discount, rounded half up, and spread over the lines so a refund of one li
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
@@ -48,6 +48,11 @@ PREFIX = {Channel.STORE: "S", Channel.WEB: "W", Channel.SHOPIFY: "SH", Channel.E
 CHANNEL_PAYMENT = {Channel.SHOPIFY: PaymentMethod.SHOPIFY, Channel.EBAY: PaymentMethod.EBAY, Channel.ABEBOOKS: PaymentMethod.ABEBOOKS,
                    Channel.BIBLIO: PaymentMethod.BIBLIO, Channel.WEB: PaymentMethod.STRIPE}
 TILL_METHODS = (PaymentMethod.CASH, PaymentMethod.CARD, PaymentMethod.CHECK, PaymentMethod.STORE_CREDIT, PaymentMethod.OTHER)
+# Payment providers that give money back themselves: method -> callable(order, amount_cents, reason) returning
+# the provider's refund id. ``refund`` calls one before it records a refund nobody has made yet (no reference),
+# so money taken online goes back the way it came; if the call fails, nothing is refunded or recorded.
+REFUND_PROVIDERS: dict[str, Callable[[Order, int, str], str]] = {}
+FULFILMENT_TRIGGERS: list = []   # callables(order_id) run after ``fulfil`` commits: the shipped email, the channels' updates
 
 
 class SalesError(DomainError):
@@ -368,6 +373,8 @@ def fulfil(order_id: int, *, carrier: str | None = None, service: str = "", trac
         order.status, order.fulfilled_at, order.updated_at = OrderStatus.FULFILLED, when, timezone.now()
         order.save(update_fields=["status", "fulfilled_at", "updated_at"])
         log_event("order.fulfilled", order_id=order.id, carrier=carrier, tracking_number=tracking_number or None)
+        for trigger in FULFILMENT_TRIGGERS:
+            transaction.on_commit(lambda t=trigger, oid=order.id: t(oid))
     return order
 
 
@@ -432,6 +439,12 @@ def refund(order_id: int, *, amount_cents: int | None = None, method: str | None
         how = method or (first.method if first else PaymentMethod.OTHER)
         if how not in PaymentMethod.values:
             raise SalesError(f"method must be one of: {', '.join(PaymentMethod.values)}")
+        provider = REFUND_PROVIDERS.get(how) if not reference else None
+        if provider is not None:
+            try:
+                reference = provider(order, amount, reason)
+            except Exception as exc:   # noqa: BLE001 - whatever the provider raised, no money moved and nothing is recorded
+                raise SalesError(f"the refund could not be made through {how}: {exc}") from exc
         made = Refund.objects.create(order=order, amount_cents=amount, method=how, reference=reference or None, reason=reason,
                                      line_ids=[line.id for line in lines], created_by=_actor())
         now = timezone.now()

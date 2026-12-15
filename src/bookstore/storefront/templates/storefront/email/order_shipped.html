@@ -1,0 +1,7 @@
+{% extends "storefront/email/_frame.html" %}
+{% block body %}
+<h1>Order {{ order.number }} is on its way</h1>
+{% for s in shipments %}<p>Sent by {{ s.carrier }}{% if s.service %} ({{ s.service }}){% endif %}{% if s.tracking_number %}, tracking number <strong>{{ s.tracking_number }}</strong>{% endif %}.</p>{% endfor %}
+<ul>{% for line in order.lines %}<li>{{ line.title }}</li>{% endfor %}</ul>
+<p><a href="{{ link }}">Follow the order</a>.</p>
+{% endblock %}

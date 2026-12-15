@@ -1,0 +1,17 @@
+{% extends "storefront/email/_frame.html" %}
+{% load store %}
+{% block body %}
+<p>Thank you for your order.</p>
+<h1>Order {{ order.number }}</h1>
+<table>
+{% for line in order.lines %}<tr><td>{{ line.title }}<br><small>{{ line.condition|capfirst }} · {{ line.sku }}</small></td><td align="right">{{ line.price_cents|price }}</td></tr>{% endfor %}
+<tr><td>Subtotal</td><td align="right">{{ order.subtotal_cents|price }}</td></tr>
+{% if order.discount_cents %}<tr><td>Discount</td><td align="right">-{{ order.discount_cents|price }}</td></tr>{% endif %}
+<tr><td>Shipping</td><td align="right">{{ order.shipping_cents|price }}</td></tr>
+{% if order.tax_cents %}<tr><td>Tax</td><td align="right">{{ order.tax_cents|price }}</td></tr>{% endif %}
+<tr><td><strong>Total paid</strong></td><td align="right"><strong>{{ order.total_cents|price }}</strong></td></tr>
+</table>
+{% if order.shipping_address %}<p>Shipping to:<br>{{ order.shipping_address.name }}<br>{{ order.shipping_address.line1 }}{% if order.shipping_address.line2 %}<br>{{ order.shipping_address.line2 }}{% endif %}<br>{{ order.shipping_address.city }} {{ order.shipping_address.region }} {{ order.shipping_address.postal_code }}<br>{{ order.shipping_address.country }}</p>{% endif %}
+<p>We will email you again when the books are on their way. <a href="{{ link }}">Follow the order</a>.</p>
+<p>Reply to this email with any question about the order.</p>
+{% endblock %}

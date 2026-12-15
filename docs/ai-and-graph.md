@@ -15,6 +15,8 @@
 
 Everything runs locally: Ollama serves `nomic-embed-text` (768-dimension embeddings) and a chat model (`qwen3:8b` by default), and Neo4j runs in a container. Each part is optional, and a missing part is reported rather than failing the rest: the API answers 503 (`ai.unavailable`) when Ollama is off.
 
+Ask's answers can come from the Claude API instead of the local chat model: `BOOKSTORE_CHAT_PROVIDER=anthropic` with `ANTHROPIC_API_KEY`, and `BOOKSTORE_CHAT_MODEL` naming a Claude model (`claude-haiku-5-5` when empty). The workbench's Ask, `bookstore ask`, the MCP server and the public Ask all follow it; embeddings stay on Ollama, and without Ollama a question is answered from what full-text search finds. The public Ask's limits and monthly cost cap are in [storefront.md](storefront.md).
+
 The code: `src/bookstore/library/ai.py` (embeddings, search by meaning, related books, Ask; the Ollama client is `core/llm.py`), `src/bookstore/graph.py` (the export, the shop's layer, the graph's queries), `src/bookstore/mcp/` (the MCP server) and the `bookstore embed`, `bookstore ask` and `bookstore graph` commands (`library/management/commands/`).
 
 ## The graph

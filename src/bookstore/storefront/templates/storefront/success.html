@@ -1,0 +1,16 @@
+{% extends "storefront/frame.html" %}
+{% block title %}Order {{ order.number }} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% if waiting %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block page %}
+<h1>Order {{ order.number }}</h1>
+{% if paid %}
+  <p>Thank you. Your payment went through and your order is placed.</p>
+  <p>A confirmation is on its way to your email, with a link to follow the order.</p>
+  <p class="wink">Another record back from the memory hole.</p>
+{% elif waiting %}
+  <p role="status">Your payment is being confirmed. This page checks again in a few seconds.</p>
+{% else %}
+  <p>This checkout did not go through. No money was taken for it; if it was, the shop will be in touch.</p>
+  <p><a href="{% url 'storefront:cart' %}">Back to your cart</a></p>
+{% endif %}
+{% endblock %}

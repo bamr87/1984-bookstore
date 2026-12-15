@@ -1,0 +1,24 @@
+{% extends "storefront/frame.html" %}
+{% load store %}
+{% block title %}Order {{ order.number }} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block page %}
+<h1>Order {{ order.number }}</h1>
+<p class="status"><strong>{{ order.label }}</strong>{% if order.placed_at %} · placed {{ order.placed_at|slice:":10" }}{% endif %}</p>
+<table class="cart">
+  <caption class="sr-only">Books in the order</caption>
+  <thead><tr><th scope="col">Book</th><th scope="col">Copy</th><th scope="col" class="num">Price</th></tr></thead>
+  <tbody>{% for line in order.lines %}<tr><th scope="row">{{ line.title }}</th><td>{{ line.condition|capfirst }}{% if line.returned_at %} · returned{% endif %}</td><td class="num">{{ line.price_cents|price }}</td></tr>{% endfor %}</tbody>
+  <tfoot>
+    <tr><th scope="row" colspan="2">Subtotal</th><td class="num">{{ order.subtotal_cents|price }}</td></tr>
+    {% if order.discount_cents %}<tr><th scope="row" colspan="2">Discount</th><td class="num">-{{ order.discount_cents|price }}</td></tr>{% endif %}
+    <tr><th scope="row" colspan="2">Shipping</th><td class="num">{{ order.shipping_cents|price }}</td></tr>
+    {% if order.tax_cents %}<tr><th scope="row" colspan="2">Tax</th><td class="num">{{ order.tax_cents|price }}</td></tr>{% endif %}
+    <tr><th scope="row" colspan="2">Total</th><td class="num">{{ order.total_cents|price }}</td></tr>
+    {% for r in order.refunds %}<tr><th scope="row" colspan="2">Refunded</th><td class="num">-{{ r.amount_cents|price }}</td></tr>{% endfor %}
+  </tfoot>
+</table>
+{% if order.ship_to %}<p>Shipping to {{ order.ship_to }}.</p>{% endif %}
+{% for s in order.shipments %}<p>Sent {{ s.shipped_at|slice:":10" }} by {{ s.carrier }}{% if s.service %} ({{ s.service }}){% endif %}{% if s.tracking_number %}, tracking number <span class="mono">{{ s.tracking_number }}</span>{% endif %}.</p>{% endfor %}
+<p class="meta">Questions about this order? Reply to its confirmation email.</p>
+{% endblock %}

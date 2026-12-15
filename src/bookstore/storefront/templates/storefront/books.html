@@ -1,0 +1,40 @@
+{% extends "storefront/frame.html" %}
+{% block title %}{{ title }} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}{% if not canonical %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block page %}
+<div class="listing">
+  <div class="listing-main">
+    <h1>{{ title }}</h1>
+    <p class="meta" role="status">{{ found.total }} book{{ found.total|pluralize }}{% if found.fuzzy %}: no exact match, so these are the closest titles and authors{% endif %}</p>
+    {% if active %}<ul class="chips active-filters" aria-label="Filters in use">{% for f in active %}<li><a href="{{ f.url }}">{{ f.label }}: {{ f.value }} <span aria-hidden="true">×</span><span class="sr-only">(remove)</span></a></li>{% endfor %}</ul>{% endif %}
+    <form class="row sort" method="get" action="">
+      {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <label for="sort">Sort by</label>
+      <select id="sort" name="sort">
+        {% for s in sorts %}<option value="{{ s }}"{% if s == found.sort %} selected{% endif %}>{% if s == "relevance" %}Best match{% elif s == "added" %}Recently added{% elif s == "year" %}Year published{% else %}{{ s|capfirst }}{% endif %}</option>{% endfor %}
+      </select>
+      <label for="order">Order</label>
+      <select id="order" name="order"><option value="asc"{% if found.order == "asc" %} selected{% endif %}>Ascending</option><option value="desc"{% if found.order == "desc" %} selected{% endif %}>Descending</option></select>
+      <button type="submit">Sort</button>
+    </form>
+    {% if found.items %}
+      <ul class="book-grid">{% for b in found.items %}{% include "storefront/_book.html" %}{% endfor %}</ul>
+      {% include "storefront/_pager.html" %}
+    {% else %}
+      <p>No books match.</p>
+      <p class="wink">Not every record is back from the memory hole yet.</p>
+    {% endif %}
+  </div>
+  <aside class="facets" aria-label="Narrow the list">
+    <h2>Narrow the list</h2>
+    <ul class="plain">
+      <li><a href="{{ in_stock_url }}">{% if found.filters.in_stock %}Show every book{% else %}In stock only{% endif %}</a> <span class="meta">{{ found.facets.in_stock }}</span></li>
+      {% if found.facets.rare %}<li><a href="{{ rare_url }}">{% if found.filters.rarity %}Any rarity{% else %}Rare books{% endif %}</a> <span class="meta">{{ found.facets.rare }}</span></li>{% endif %}
+    </ul>
+    {% for name, items in groups %}
+      <h3>{{ name }}</h3>
+      <ul class="plain">{% for f in items %}<li><a href="{{ f.url }}">{{ f.label }}</a> <span class="meta">{{ f.count }}</span></li>{% endfor %}</ul>
+    {% endfor %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "storefront/frame.html" %}
+{% block title %}Too many requests · {{ SHOP_NAME }}{% endblock %}
+{% block page %}
+<section class="panel narrow">
+  <h1>Too many requests</h1>
+  <p>Too many requests came from your address. Please try again in {{ minutes }} minute{{ minutes|pluralize }}.</p>
+  <p class="wink">The Records Department needs a moment.</p>
+  <p><a href="{% url 'storefront:books' %}">Browse the books</a></p>
+</section>
+{% endblock %}

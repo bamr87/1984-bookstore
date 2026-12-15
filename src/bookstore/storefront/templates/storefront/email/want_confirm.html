@@ -1,0 +1,6 @@
+{% extends "storefront/email/_frame.html" %}
+{% block body %}
+<p>Someone, we hope you, asked {{ SHOP_NAME }} to email this address once when a copy of <em>{{ title }}</em> comes into stock.</p>
+<p><a href="{{ confirm }}">Confirm: tell me when it comes in</a></p>
+<p>If it was not you, ignore this email: nothing more will be sent. <a href="{{ stop }}">Remove this address</a>.</p>
+{% endblock %}

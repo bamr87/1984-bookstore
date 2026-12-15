@@ -10,8 +10,9 @@ can land on the passage. ``ask`` retrieves the books, and the pages inside them,
 question and has the chat model answer from them alone, citing books by id; an answer can only cite
 books it was given.
 
-Nothing here runs unless ``BOOKSTORE_OLLAMA_URL`` is set. The models default to ``nomic-embed-text``
-and ``qwen3:8b``; the client is ``core.llm.Ollama``.
+Nothing here runs unless ``BOOKSTORE_OLLAMA_URL`` is set, or, for questions, the Claude API
+(``BOOKSTORE_CHAT_PROVIDER=anthropic``). The models default to ``nomic-embed-text`` and ``qwen3:8b``; the
+client is ``core.llm.Ollama``, or ``core.llm.Assistant`` for another chat provider.
 """
 
 from __future__ import annotations
@@ -31,7 +32,8 @@ from pgvector.django import CosineDistance
 from ..catalog.models import Book, BookAuthor, BookEmbedding, BookSubject, Tag
 from ..catalog.services import get_books
 from ..conf import Settings, current
-from ..core.llm import AIUnavailable, Ollama
+from ..core import llm
+from ..core.llm import AIUnavailable, Assistant, Ollama
 from . import services as booktext
 from .models import BookPage, PageEmbedding
 
@@ -41,10 +43,17 @@ _clients: dict[tuple[str | None, str, str], Ollama] = {}
 _clients_lock = threading.Lock()
 
 
-def ollama(settings: Settings | None = None) -> Ollama:
-    """The shared Ollama client for these settings (the running ones by default): one connection pool per
-    process. Raises ``AIUnavailable`` when AI is off."""
+def ollama(settings: Settings | None = None) -> Ollama | Assistant:
+    """The client for these settings (the running ones by default): the shared Ollama, one connection pool
+    per process, or, when ``BOOKSTORE_CHAT_PROVIDER`` names another chat provider, that provider for chat
+    with Ollama (if it is on) for embeddings. Raises ``AIUnavailable`` when neither can answer."""
     settings = settings or current()
+    if settings.chat_provider == "anthropic":
+        return Assistant(settings, embedder=_ollama(settings) if settings.ollama_url else None, chatter=llm.anthropic(settings))
+    return _ollama(settings)
+
+
+def _ollama(settings: Settings) -> Ollama:
     key = (settings.ollama_url, settings.embed_model, settings.chat_model)
     with _clients_lock:
         client = _clients.get(key)
