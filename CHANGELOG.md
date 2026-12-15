@@ -4,7 +4,22 @@
 
 ## Unreleased
 
+### Changed
+
+- **1984 Bookstore runs on Django 6.1 and Postgres 18** ([ADR 0001](docs/adr/0001-django-postgres-and-commerce.md)): every table is a model under its old name with generated migrations; search is a weighted Postgres full-text vector with stemming, accent folding and trigram typo matching; embeddings are pgvector; the package is `src/bookstore`. Every service keeps its functions and shapes, and the API keeps its paths and responses.
+- **The API needs a staff account or an API key.** Staff sign in by email with one of four roles (Owner, Manager, Clerk, Cataloguer); machines use `bookstore apikey issue` keys in `Authorization: Bearer` or `X-API-Key`. Local tools that called the API anonymously (ocrmd's Send, the MCP wrapper) need a key.
+- **A sale is an order.** `bookstore sell` and `POST /copies/{sku}/sell` record an order of one line with its payment; a return refunds it. A copy can be on one active order line only, enforced by the database.
+- The CLI is Django's (`bookstore` is `manage.py`): the shop's commands keep their names and options; `--db` and the global `--offline` are gone (the database is `DATABASE_URL`; `--offline` is on each command that looks things up).
+- Settings are read once into a typed object; production (`APP_ENV=production`) refuses to start without `BOOKSTORE_SECRET_KEY`, `BOOKSTORE_ALLOWED_HOSTS`, `BOOKSTORE_SITE_URL` and `DATABASE_URL`. `BOOKSTORE_DB` is gone.
+
 ### Added
+
+- `bookstore import_sqlite PATH`: an existing shop's SQLite database (schema 8) into Postgres with its ids, verified table by table ([docs/migrating-from-sqlite.md](docs/migrating-from-sqlite.md)); `bookstore seed`: a small fictional shop to try it with.
+- Copies carry what a buyer and the marketplaces need: condition notes, jacket condition, first edition, signed, weight.
+- `bookstore staff` and `bookstore apikey`; an admin back office at `/admin/`; the audit trail records who made each change.
+- The container runs the web app (gunicorn), the task worker and the schedule (Celery on Redis); `compose.yml` runs the whole shop with its own Postgres and Redis; `tools/test.sh` runs the checks on a throwaway Postgres; CodeQL.
+
+### Added (before the move to Django)
 
 - `tools/digitize/`: the scanned inventory-card PDF to one enhanced image and one validated JSON record per page, with tesseract and a small vision LLM (`qwen3-vl:8b-instruct` on Ollama), checked against the OCR and the cards' own arithmetic; the JSON imports with `bookstore import docai`.
 - A local Open Library mirror: `tools/openlibrary/fetch_dumps.sh` downloads the monthly data dumps; `bookstore mirror build | info | search | isbn` builds and queries them; with `BOOKSTORE_OPENLIBRARY_MIRROR` set, matching answers from the mirror with no network.
