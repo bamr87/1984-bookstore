@@ -316,11 +316,12 @@ def sell(ref: int | str, *, price_cents: int | None = None, channel: str = "stor
     return get_copy(ref)
 
 
-def return_sale(ref: int | str) -> dict[str, Any]:
-    """Undo the copy's sale: back in stock where it was, and the money refunded on its order."""
+def return_sale(ref: int | str, *, restock: bool = True, reason: str = "") -> dict[str, Any]:
+    """Undo the copy's sale: back in stock where it was (or withdrawn, when it came back damaged), and the
+    money refunded on its order."""
     from ..sales.services import return_copy
 
-    return_copy(ref)
+    return_copy(ref, restock=restock, reason=reason)
     return get_copy(ref)
 
 

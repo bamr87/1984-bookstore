@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/v1/", include("bookstore.api.urls")),
     path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
+    path("staff/till/", include("bookstore.sales.urls")),
     path("staff/", include("bookstore.staff.urls")),
 ]
 
