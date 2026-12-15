@@ -240,6 +240,7 @@ def test_the_till_page_and_receipt(client, staff, cataloguer, shelf):
     client.force_login(cataloguer)
     assert client.get("/staff/till/").status_code == 200                         # any staff can open it; the API decides what they can do
     client.force_login(staff)
+    assert 'href="/staff/till/"' in client.get("/staff/").content.decode()   # the workbench links to the till
     page = client.get("/staff/till/")
     policy = page["Content-Security-Policy"]
     nonce = policy.split("'nonce-")[1].split("'")[0]
