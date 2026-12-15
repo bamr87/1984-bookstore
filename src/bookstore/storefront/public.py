@@ -357,3 +357,19 @@ def inside(text: str, *, book_id: int | None = None, page: int = 1) -> dict[str,
     by_id = {item["id"]: item for item in listings(chosen)}
     items = [{"book": by_id[b], "snippets": found.get(b, [])[:SNIPPETS_PER_BOOK]} for b in chosen if b in by_id]
     return {"items": items, "total": total, "page": page, "pages": min(INSIDE_MAX_PAGE, max(1, -(-total // INSIDE_BOOKS_PER_PAGE))), "q": text}
+
+
+def customer_order(order) -> dict[str, Any]:
+    """An order as its buyer may see it (the order page, the emails): fields chosen by name, so the shop's
+    costs, notes, attention reasons, payment references and staff never reach a customer."""
+    from ..sales.services import order_dict
+
+    data = order_dict(order)
+    keep = ("id", "number", "status", "payment_status", "fulfilment", "email", "name", "currency", "subtotal_cents", "discount_cents",
+            "shipping_cents", "tax_cents", "total_cents", "shipping_address", "created_at", "placed_at", "fulfilled_at", "cancelled_at")
+    view = {k: data[k] for k in keep}
+    view["lines"] = [{k: line[k] for k in ("title", "sku", "condition", "price_cents", "returned_at")}
+                     for line in data["lines"] if line["active"] or line["returned_at"]]
+    view["refunds"] = [{"amount_cents": r["amount_cents"], "created_at": r["created_at"]} for r in data["refunds"]]
+    view["shipments"] = [{k: s[k] for k in ("carrier", "service", "tracking_number", "shipped_at")} for s in data["shipments"]]
+    return view

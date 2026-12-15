@@ -68,7 +68,7 @@ def test_shopify_gets_one_product_per_copy_upserted_by_its_sku(channels, stock):
     assert variant["inventoryQuantities"] == [{"locationId": LOCATION, "name": "available", "quantity": 1}]
     assert variant["optionValues"] == [{"optionName": "Title", "name": "Default Title"}] and data["productOptions"][0]["name"] == "Title"
     assert "Condition: Very good" in data["descriptionHtml"] and "Light wear; name on endpaper" in data["descriptionHtml"]
-    assert data["files"][0]["originalSource"].startswith("https://covers.openlibrary.org") and "1984-bookstore" in data["tags"]
+    assert data["files"][0]["originalSource"].startswith("https://covers.openlibrary.org/") and "1984-bookstore" in data["tags"]
     found = listing(sku, "shopify")
     assert found.status == "active" and found.external_id == "gid://shopify/Product/1" and found.price_cents == 1250
     assert services.sync_copy(stock["a"]["id"], ["shopify"]) == {"shopify": "unchanged"} and len(channels.shopify.ops("productSet")) == 1

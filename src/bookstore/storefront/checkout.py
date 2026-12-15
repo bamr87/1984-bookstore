@@ -309,7 +309,9 @@ def _paid(obj: dict[str, Any], record: StripeEvent) -> str:
         with transaction.atomic():
             sales.place(order.id)
     except DomainError as exc:
-        _flag(order, f"Paid, but it could not be placed: {exc}")
+        # The reason a person reads says what happened; the error's own words go to the log.
+        log.warning("order %s was paid but could not be placed: %s", order.number, exc, extra={"order_id": order.id})
+        _flag(order, "Paid, but it could not be placed (the log has why): refund the buyer or find the books.")
         return "flagged"
     order_id = order.id
     transaction.on_commit(lambda: _queue_email(order_id, "confirmation"))
@@ -349,7 +351,8 @@ def _refunded(obj: dict[str, Any], record: StripeEvent) -> str:
             with transaction.atomic():
                 sales.refund(order.id, amount_cents=amount, method=PaymentMethod.STRIPE, reference=refund["id"], reason="refunded on Stripe")
         except DomainError as exc:
-            _flag(order, f"Stripe refunded {amount / 100:.2f} ({refund['id']}) but it could not be recorded: {exc}")
+            log.warning("a Stripe refund of order %s could not be recorded: %s", order.number, exc, extra={"order_id": order.id})
+            _flag(order, f"Stripe refunded {amount / 100:.2f} ({refund['id']}) but it could not be recorded (the log has why).")
             continue
         _flag(order, f"Refunded {amount / 100:.2f} on Stripe ({refund['id']}): if the books came back, return them to stock.")
         added += 1

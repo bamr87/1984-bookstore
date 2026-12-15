@@ -293,6 +293,22 @@ def test_the_order_page_opens_by_its_signed_link_only(client, store, stripe_on, 
     assert client.get(f"/orders/{token[:-2]}xx/").status_code == 404
 
 
+def test_a_customer_sees_none_of_the_shops_own_fields(client, store, stripe_on, deliver):
+    from bookstore.sales import services as sales_services
+    from bookstore.storefront.public import customer_order
+
+    order = placed(client, stripe_on, deliver, store["a"])
+    sales_services.flag(order, "internal: check the till drawer")
+    order.note = "the owner's note"
+    order.save(update_fields=["note"])
+    view = customer_order(order)
+    flat = repr(view)
+    assert not {"note", "attention_reason", "needs_attention", "created_by", "payments", "paid_cents"} & set(view)
+    assert "cost_cents" not in flat and "till drawer" not in flat and "owner's note" not in flat
+    html = client.get(f"/orders/{emails.order_token(order)}/").content.decode()
+    assert "till drawer" not in html and "owner's note" not in html
+
+
 # ---------------------------------------------------------------- the want list
 
 def test_the_want_list_confirms_by_email_and_tells_once(client, store, mailoutbox, run_on_commit):

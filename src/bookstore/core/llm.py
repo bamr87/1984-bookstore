@@ -16,7 +16,6 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import copy
-import hashlib
 import logging
 import threading
 from dataclasses import dataclass
@@ -197,7 +196,7 @@ def anthropic(settings: Settings) -> Anthropic:
     ``AIUnavailable`` without a key."""
     if not settings.anthropic_api_key:
         raise AIUnavailable("the Claude API is off: set ANTHROPIC_API_KEY")
-    key = (hashlib.sha256(settings.anthropic_api_key.encode()).hexdigest(), settings.chat_model)
+    key = (settings.anthropic_api_key, settings.chat_model)   # in memory only, like the settings that hold it
     with _anthropic_lock:
         client = _anthropic.get(key)
         if client is None:
