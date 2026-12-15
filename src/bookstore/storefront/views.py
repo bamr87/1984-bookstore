@@ -40,7 +40,6 @@ from ..conf import current
 from ..core.errors import error_response
 from ..core.llm import AIUnavailable
 from ..library import services as booktext
-from ..sales import services as sales
 from ..sales.models import Order, OrderStatus
 from . import ask as asking
 from . import cart as carts
@@ -376,8 +375,7 @@ def _label(order: Order) -> str:
 
 
 def _order_view(order: Order) -> dict[str, Any]:
-    data = sales.order_dict(order)
-    data["lines"] = [line for line in data["lines"] if line["active"] or line["returned_at"]]
+    data = public.customer_order(order)
     where = order.shipping_address or {}
     data["ship_to"] = ", ".join(x for x in (where.get("name"), where.get("city"), where.get("region"), where.get("country")) if x)
     data["label"] = _label(order)

@@ -18,7 +18,6 @@ from django.urls import reverse
 
 from .. import NAME
 from ..conf import current
-from ..sales import services as sales
 from ..sales.models import Order
 
 ORDER_SALT = "storefront.order"
@@ -57,8 +56,9 @@ def send(template: str, to: str, subject: str, context: dict[str, Any]) -> None:
 
 
 def _order_context(order: Order) -> dict[str, Any]:
-    data = sales.order_dict(order)
-    data["lines"] = [line for line in data["lines"] if line["active"] or line["returned_at"]]
+    from .public import customer_order
+
+    data = customer_order(order)
     return {"order": data, "link": order_link(order), "shipments": data["shipments"]}
 
 

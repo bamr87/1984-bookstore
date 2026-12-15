@@ -35,7 +35,7 @@ def under_the_csp(response) -> None:
     html = response.content.decode()
     policy = response["Content-Security-Policy"]
     assert "'unsafe-inline'" not in policy and "form-action 'self' https://checkout.stripe.com" in policy
-    scripts = re.findall(r"<script\b[^>]*>", html)
+    scripts = re.findall(r"<script\b[^>]*>", html, re.IGNORECASE)
     if scripts:   # Django names a nonce in the policy only when a page used one
         nonce = re.search(r"'nonce-([^']+)'", policy).group(1)
         for tag in scripts:
