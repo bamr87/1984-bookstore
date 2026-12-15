@@ -1,6 +1,6 @@
-"""The site: operations endpoints, the JSON API (``/api/v1``), the staff workbench (``/staff/``), the
-admin back office (``/admin/``), accounts (``/accounts/``, allauth) and, at the root, the storefront and
-library."""
+"""The site: operations endpoints, the JSON API (``/api/v1``), the webhooks of Stripe and the sales channels
+(``/webhooks/``), the staff workbench (``/staff/``), the admin back office (``/admin/``), accounts
+(``/accounts/``, allauth) and, at the root, the storefront and library."""
 
 from allauth.account import views as account_views
 from allauth.account.decorators import secure_admin_login
@@ -8,6 +8,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from .channels import webhooks
 from .core import views as ops
 
 admin.site.site_header = "1984 Bookstore: back office"
@@ -21,6 +22,8 @@ urlpatterns = [
     path("readyz", ops.readyz, name="readyz"),
     path("version", ops.version, name="version"),
     path("api/v1/", include("bookstore.api.urls")),
+    path("webhooks/shopify", webhooks.shopify_webhook, name="webhook-shopify"),
+    path("webhooks/ebay/account-deletion", webhooks.ebay_account_deletion, name="webhook-ebay-account-deletion"),
     path("admin/", admin.site.urls),
     # allauth's sign-in and sign-out, also under the names the staff pages have always used
     path("accounts/login/", account_views.login, name="login"),

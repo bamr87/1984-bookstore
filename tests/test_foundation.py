@@ -69,6 +69,15 @@ def test_api_keys(anon, staff):
     assert redact(f"key {text} used") == "key [redacted] used"
 
 
+def test_api_keys_survive_a_secret_key_rotation_while_the_old_key_is_a_fallback(anon, staff, settings):
+    _key, text = ApiKey.issue(staff, "mcp")
+    old = settings.SECRET_KEY
+    settings.SECRET_KEY = "a-new-secret-key-" + "x" * 40
+    assert anon.get("/api/v1/books", HTTP_X_API_KEY=text).status_code == 401
+    settings.SECRET_KEY_FALLBACKS = [old]
+    assert anon.get("/api/v1/books", HTTP_X_API_KEY=text).status_code == 200
+
+
 def test_the_error_envelope(api):
     missing = api.get("/api/v1/books/999999").json()["error"]
     assert missing["code"] == "resource.not_found" and missing["status"] == 404 and missing["details"] == []

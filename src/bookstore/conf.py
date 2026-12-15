@@ -9,6 +9,7 @@ Every variable is optional in development; ``.env.example`` lists them with thei
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
@@ -25,6 +26,10 @@ CHAT_PROVIDERS = ("ollama", "anthropic")
 ANTHROPIC_DEFAULT_MODEL = "claude-haiku-5-5"
 ANTHROPIC_PRICE_IN, ANTHROPIC_PRICE_OUT = 10, 50
 DEV_SECRET = "dev-only-not-a-secret-1984-bookstore"
+SALES_CHANNELS = ("shopify", "ebay", "abebooks", "biblio")
+SHOPIFY_API_VERSION = "2026-10"          # the stable quarterly Admin API version this code was written against
+EBAY_BOOKS_CATEGORY = "261186"           # Books on EBAY_US
+EBAY_TOKEN = re.compile(r"^[A-Za-z0-9_-]{32,80}$")   # eBay's rule for the account-deletion verification token
 
 
 class ConfigError(ValueError):
@@ -119,12 +124,43 @@ def _path(value: str | None) -> Path | None:
     return Path(value).expanduser() if value else None
 
 
+def _choice(env: Mapping[str, str], name: str, choices: tuple[str, ...], default: str) -> str:
+    value = (env.get(name) or default).strip().lower()
+    if value not in choices:
+        raise ConfigError(f"{name} must be one of {', '.join(choices)}, not {value!r}")
+    return value
+
+
+def _shopify_domain(value: str | None) -> str | None:
+    """``the-shop.myshopify.com`` (a pasted https:// or trailing slash is dropped). The Admin API answers only
+    on the store's myshopify.com name, never on a custom domain."""
+    if not value or not value.strip():
+        return None
+    domain = value.strip().lower().removeprefix("https://").removeprefix("http://").strip("/")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.myshopify\.com", domain):
+        raise ConfigError(f"BOOKSTORE_SHOPIFY_STORE_DOMAIN must be the store's name.myshopify.com, not {value!r}")
+    return domain
+
+
+def _gid(value: str | None, kind: str, name: str) -> str | None:
+    """A Shopify global id: ``gid://shopify/Location/123``; a bare number is accepted and completed."""
+    if not value or not value.strip():
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return f"gid://shopify/{kind}/{value}"
+    if not re.fullmatch(rf"gid://shopify/{kind}/\d+", value):
+        raise ConfigError(f"{name} must be a number or gid://shopify/{kind}/<number>, not {value!r}")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     # -- the platform ------------------------------------------------------------------------------
     app_env: str = "development"             # APP_ENV: development | test | production
     debug: bool = False                      # BOOKSTORE_DEBUG: Django's debug pages (never in production)
     secret_key: str = DEV_SECRET             # BOOKSTORE_SECRET_KEY: required in production
+    secret_key_fallbacks: tuple[str, ...] = ()   # BOOKSTORE_SECRET_KEY_FALLBACKS: keys being rotated out (sessions, API keys)
     allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "[::1]")
     site_url: str = "http://127.0.0.1:8040"  # BOOKSTORE_SITE_URL: the public address (links in emails, Stripe's return pages)
     database_url: str = "postgres://bookstore:bookstore@127.0.0.1:5432/bookstore"
@@ -176,6 +212,32 @@ class Settings:
     shop_address: tuple[str, ...] = ()       # BOOKSTORE_SHOP_ADDRESS, lines separated by "|": printed on receipts
     shop_phone: str = ""
     receipt_note: str = "Returns within 14 days with this receipt."
+    # -- sales channels (docs/sales-channels.md). A channel is on only when its credentials are all set. --
+    channels_paused: tuple[str, ...] = ()    # BOOKSTORE_CHANNELS_PAUSED=ebay,biblio: off without removing their keys
+    shopify_store_domain: str | None = None  # the-shop.myshopify.com
+    shopify_admin_token: str | None = None   # a legacy custom app's Admin API token (shpat_...); or the client pair below
+    shopify_client_id: str | None = None     # a Dev Dashboard app: tokens come from the client credentials grant
+    shopify_client_secret: str | None = None
+    shopify_api_version: str = SHOPIFY_API_VERSION
+    shopify_webhook_secret: str | None = None  # signs webhooks: the app's client secret (defaults to it)
+    shopify_location_id: str | None = None   # gid://shopify/Location/123 (a bare number is accepted)
+    shopify_publication_ids: tuple[str, ...] = ()  # sales channels (Online Store ...) a new product is published to
+    ebay_env: str = "production"             # sandbox | production
+    ebay_refresh_token: str | None = None    # the seller's OAuth refresh token (about 18 months)
+    ebay_fulfillment_policy_id: str | None = None
+    ebay_payment_policy_id: str | None = None
+    ebay_return_policy_id: str | None = None
+    ebay_merchant_location_key: str | None = None
+    ebay_category_id: str = EBAY_BOOKS_CATEGORY
+    ebay_verification_token: str | None = None   # marketplace account deletion: 32-80 of A-Z a-z 0-9 _ -
+    ebay_notification_endpoint: str | None = None  # the exact https URL registered with eBay for those notifications
+    abebooks_username: str | None = None     # the AbeBooks seller user name (client PIN)
+    abebooks_api_key: str | None = None      # a classic API key, authorised for the Inventory and Order Update APIs
+    biblio_host: str = "ftp.biblio.com"
+    biblio_user: str | None = None
+    biblio_password: str | None = None
+    biblio_protocol: str = "ftps"            # ftps (FTP over TLS) | ftp (plain: the password crosses in clear) | sftp
+    biblio_format: str = "tsv"               # tsv | uiee: the file uploaded to Biblio
     # -- the web store -------------------------------------------------------------------------------
     stripe_secret_key: str | None = None     # BOOKSTORE_STRIPE_SECRET_KEY (sk_live_..., or sk_test_... to try it)
     stripe_publishable_key: str | None = None
@@ -200,6 +262,46 @@ class Settings:
     @property
     def production(self) -> bool:
         return self.app_env == "production"
+
+    def channel_missing(self, channel: str) -> list[str]:
+        """The variables a sales channel still needs; empty when it has everything."""
+        need: dict[str, object] = {
+            "shopify": {"BOOKSTORE_SHOPIFY_STORE_DOMAIN": self.shopify_store_domain, "BOOKSTORE_SHOPIFY_LOCATION_ID": self.shopify_location_id,
+                        "BOOKSTORE_SHOPIFY_ADMIN_TOKEN (or BOOKSTORE_SHOPIFY_CLIENT_ID and _SECRET)":
+                            self.shopify_admin_token or (self.shopify_client_id and self.shopify_client_secret)},
+            "ebay": {"BOOKSTORE_EBAY_CLIENT_ID": self.ebay_client_id, "BOOKSTORE_EBAY_CLIENT_SECRET": self.ebay_client_secret,
+                     "BOOKSTORE_EBAY_REFRESH_TOKEN": self.ebay_refresh_token,
+                     "BOOKSTORE_EBAY_FULFILLMENT_POLICY_ID": self.ebay_fulfillment_policy_id,
+                     "BOOKSTORE_EBAY_PAYMENT_POLICY_ID": self.ebay_payment_policy_id,
+                     "BOOKSTORE_EBAY_RETURN_POLICY_ID": self.ebay_return_policy_id,
+                     "BOOKSTORE_EBAY_MERCHANT_LOCATION_KEY": self.ebay_merchant_location_key},
+            "abebooks": {"BOOKSTORE_ABEBOOKS_USERNAME": self.abebooks_username, "BOOKSTORE_ABEBOOKS_API_KEY": self.abebooks_api_key},
+            "biblio": {"BOOKSTORE_BIBLIO_USER": self.biblio_user, "BOOKSTORE_BIBLIO_PASSWORD": self.biblio_password},
+        }[channel]
+        return [name for name, value in need.items() if not value]
+
+    def channel_enabled(self, channel: str) -> bool:
+        return channel in SALES_CHANNELS and channel not in self.channels_paused and not self.channel_missing(channel)
+
+    @property
+    def shopify_enabled(self) -> bool:
+        return self.channel_enabled("shopify")
+
+    @property
+    def ebay_enabled(self) -> bool:
+        return self.channel_enabled("ebay")
+
+    @property
+    def abebooks_enabled(self) -> bool:
+        return self.channel_enabled("abebooks")
+
+    @property
+    def biblio_enabled(self) -> bool:
+        return self.channel_enabled("biblio")
+
+    @property
+    def enabled_channels(self) -> tuple[str, ...]:
+        return tuple(c for c in SALES_CHANNELS if self.channel_enabled(c))
 
     def override(self, **changes) -> "Settings":
         return replace(self, **changes)
@@ -250,6 +352,7 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv: Path | None = Pa
         app_env=app_env,
         debug=_flag(env.get("BOOKSTORE_DEBUG"), default=app_env == "development") and not production,
         secret_key=secret,
+        secret_key_fallbacks=_list(env.get("BOOKSTORE_SECRET_KEY_FALLBACKS")),
         allowed_hosts=_list(env.get("BOOKSTORE_ALLOWED_HOSTS")) or Settings.allowed_hosts,
         site_url=site_url,
         database_url=env.get("DATABASE_URL") or Settings.database_url,
@@ -310,10 +413,60 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv: Path | None = Pa
         ask_price_out=_count("BOOKSTORE_ASK_PRICE_OUT", env.get("BOOKSTORE_ASK_PRICE_OUT"), ANTHROPIC_PRICE_OUT if on_anthropic else 0),
         ask_limit_hour=_count("BOOKSTORE_ASK_LIMIT_HOUR", env.get("BOOKSTORE_ASK_LIMIT_HOUR"), 5),
         ask_limit_day=_count("BOOKSTORE_ASK_LIMIT_DAY", env.get("BOOKSTORE_ASK_LIMIT_DAY"), 20),
+        **_channel_settings(env, site_url),
     )
     if not 0 < settings.review_floor <= settings.auto_accept <= 1:
         raise ConfigError("need 0 < BOOKSTORE_REVIEW_FLOOR <= BOOKSTORE_AUTO_ACCEPT <= 1")
     return settings
+
+
+def _channel_settings(env: Mapping[str, str], site_url: str) -> dict[str, object]:
+    """The sales channels' settings (docs/sales-channels.md), checked so a typo fails at start-up rather than
+    at the first sale."""
+    paused = _list(env.get("BOOKSTORE_CHANNELS_PAUSED"))
+    unknown = sorted(set(paused) - set(SALES_CHANNELS))
+    if unknown:
+        raise ConfigError(f"BOOKSTORE_CHANNELS_PAUSED names unknown channels: {', '.join(unknown)} (known: {', '.join(SALES_CHANNELS)})")
+    version = (env.get("BOOKSTORE_SHOPIFY_API_VERSION") or SHOPIFY_API_VERSION).strip()
+    if not re.fullmatch(r"\d{4}-(01|04|07|10)", version):
+        raise ConfigError(f"BOOKSTORE_SHOPIFY_API_VERSION must be a quarterly version such as {SHOPIFY_API_VERSION}, not {version!r}")
+    token = env.get("BOOKSTORE_EBAY_VERIFICATION_TOKEN") or None
+    if token and not EBAY_TOKEN.fullmatch(token):
+        raise ConfigError("BOOKSTORE_EBAY_VERIFICATION_TOKEN must be 32 to 80 letters, digits, underscores or hyphens (eBay's rule)")
+    endpoint = (env.get("BOOKSTORE_EBAY_NOTIFICATION_ENDPOINT") or f"{site_url}/webhooks/ebay/account-deletion").strip()
+    if token and not endpoint.startswith("https://"):
+        raise ConfigError("BOOKSTORE_EBAY_NOTIFICATION_ENDPOINT must be an https address (eBay refuses others)")
+    category = (env.get("BOOKSTORE_EBAY_CATEGORY_ID") or EBAY_BOOKS_CATEGORY).strip()
+    if not category.isdigit():
+        raise ConfigError(f"BOOKSTORE_EBAY_CATEGORY_ID must be an eBay category number, not {category!r}")
+    return {
+        "channels_paused": paused,
+        "shopify_store_domain": _shopify_domain(env.get("BOOKSTORE_SHOPIFY_STORE_DOMAIN")),
+        "shopify_admin_token": env.get("BOOKSTORE_SHOPIFY_ADMIN_TOKEN") or None,
+        "shopify_client_id": env.get("BOOKSTORE_SHOPIFY_CLIENT_ID") or None,
+        "shopify_client_secret": env.get("BOOKSTORE_SHOPIFY_CLIENT_SECRET") or None,
+        "shopify_api_version": version,
+        "shopify_webhook_secret": env.get("BOOKSTORE_SHOPIFY_WEBHOOK_SECRET") or env.get("BOOKSTORE_SHOPIFY_CLIENT_SECRET") or None,
+        "shopify_location_id": _gid(env.get("BOOKSTORE_SHOPIFY_LOCATION_ID"), "Location", "BOOKSTORE_SHOPIFY_LOCATION_ID"),
+        "shopify_publication_ids": tuple(_gid(p, "Publication", "BOOKSTORE_SHOPIFY_PUBLICATION_IDS")
+                                         for p in _list(env.get("BOOKSTORE_SHOPIFY_PUBLICATION_IDS"))),
+        "ebay_env": _choice(env, "BOOKSTORE_EBAY_ENV", ("sandbox", "production"), "production"),
+        "ebay_refresh_token": env.get("BOOKSTORE_EBAY_REFRESH_TOKEN") or None,
+        "ebay_fulfillment_policy_id": env.get("BOOKSTORE_EBAY_FULFILLMENT_POLICY_ID") or None,
+        "ebay_payment_policy_id": env.get("BOOKSTORE_EBAY_PAYMENT_POLICY_ID") or None,
+        "ebay_return_policy_id": env.get("BOOKSTORE_EBAY_RETURN_POLICY_ID") or None,
+        "ebay_merchant_location_key": env.get("BOOKSTORE_EBAY_MERCHANT_LOCATION_KEY") or None,
+        "ebay_category_id": category,
+        "ebay_verification_token": token,
+        "ebay_notification_endpoint": endpoint,
+        "abebooks_username": env.get("BOOKSTORE_ABEBOOKS_USERNAME") or None,
+        "abebooks_api_key": env.get("BOOKSTORE_ABEBOOKS_API_KEY") or None,
+        "biblio_host": (env.get("BOOKSTORE_BIBLIO_HOST") or "ftp.biblio.com").strip(),
+        "biblio_user": env.get("BOOKSTORE_BIBLIO_USER") or None,
+        "biblio_password": env.get("BOOKSTORE_BIBLIO_PASSWORD") or None,
+        "biblio_protocol": _choice(env, "BOOKSTORE_BIBLIO_PROTOCOL", ("ftps", "ftp", "sftp"), "ftps"),
+        "biblio_format": _choice(env, "BOOKSTORE_BIBLIO_FORMAT", ("tsv", "uiee"), "tsv"),
+    }
 
 
 @lru_cache(maxsize=1)

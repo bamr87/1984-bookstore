@@ -108,7 +108,7 @@ def find_customer(email: str | None, *, name: str = "", phone: str = "") -> Cust
 
 def open_order(channel: str = Channel.STORE, *, fulfilment: str | None = None, email: str | None = None, name: str = "",
                phone: str = "", note: str = "", hold_minutes: int | None = None, external_id: str | None = None,
-               channel_data: dict | None = None) -> Order:
+               channel_data: dict | None = None, shipping_address: dict | None = None) -> Order:
     """Start an order. Its copies are held until it is placed, or until the hold runs out."""
     if fulfilment is None:
         fulfilment = Fulfilment.CARRY_OUT if channel == Channel.STORE else Fulfilment.SHIP
@@ -119,7 +119,8 @@ def open_order(channel: str = Channel.STORE, *, fulfilment: str | None = None, e
     with transaction.atomic():
         order = new_order(channel, fulfilment=fulfilment, email=email or None, name=name, phone=phone, note=note,
                           customer=find_customer(email, name=name, phone=phone), external_id=external_id or None,
-                          channel_data=channel_data, hold_expires_at=timezone.now() + timedelta(minutes=minutes))
+                          channel_data=channel_data, shipping_address=shipping_address,
+                          hold_expires_at=timezone.now() + timedelta(minutes=minutes))
         log_event("order.opened", order_id=order.id, number=order.number, channel=channel)
     return order
 

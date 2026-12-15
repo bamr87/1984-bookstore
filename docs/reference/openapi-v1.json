@@ -1,6 +1,46 @@
 {
   "components": {
     "schemas": {
+      "AddressInRequest": {
+        "properties": {
+          "city": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "country": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "line1": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "line2": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "postal_code": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "region": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AskInRequest": {
         "properties": {
           "question": {
@@ -11,6 +51,100 @@
         },
         "required": [
           "question"
+        ],
+        "type": "object"
+      },
+      "BiblioLineInRequest": {
+        "properties": {
+          "price": {
+            "description": "What the buyer paid for it, e.g. '12.50'; the copy's price when left out",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "sku": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "type": "object"
+      },
+      "BiblioOrderInRequest": {
+        "properties": {
+          "address": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressInRequest"
+              }
+            ],
+            "nullable": true
+          },
+          "email": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BiblioLineInRequest"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "order_id": {
+            "description": "Biblio's order number, e.g. 1005-8000000-3000000",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paid": {
+            "description": "What Biblio took; the order's total when left out",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "shipping": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "tax": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "order_id"
         ],
         "type": "object"
       },
@@ -934,6 +1068,16 @@
             "maxLength": 20,
             "nullable": true,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SyncInRequest": {
+        "properties": {
+          "purge": {
+            "default": false,
+            "description": "Biblio only: the file replaces the whole inventory there",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -2485,6 +2629,148 @@
         ]
       }
     },
+    "/api/v1/channels": {
+      "get": {
+        "description": "Each channel: whether it is on (and what it still needs), its last runs, its listings by status and\nits latest errors.",
+        "operationId": "channels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/channels/biblio/orders": {
+      "post": {
+        "description": "Enter a Biblio order from Biblio's email. Entering the same order number again changes nothing.",
+        "operationId": "biblio_order_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel}/sync": {
+      "post": {
+        "description": "Bring every listing on a channel in step now (Biblio: and send its file). It runs as a task.",
+        "operationId": "sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
     "/api/v1/collections": {
       "get": {
         "operationId": "collections_get",
@@ -3256,6 +3542,78 @@
         ],
         "tags": [
           "integrations"
+        ]
+      }
+    },
+    "/api/v1/listings": {
+      "get": {
+        "description": "Listings, oldest first; filter by ``channel`` and ``status``.",
+        "operationId": "listings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/retry": {
+      "post": {
+        "description": "Try one listing again now (after fixing what its error said).",
+        "operationId": "retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
         ]
       }
     },
@@ -4399,7 +4757,7 @@
     },
     "/api/v1/scans/{scan_id}/retry": {
       "post": {
-        "operationId": "retry_post",
+        "operationId": "retry_post_2",
         "parameters": [
           {
             "in": "path",
