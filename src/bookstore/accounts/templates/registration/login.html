@@ -1,5 +1,8 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Sign in · {{ SHOP_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'brand/marks.css' %}">{% endblock %}
+{% block header %}{% include "brand/masthead.html" %}{% endblock %}
 {% block main %}
 <section class="panel narrow">
   <h1>Sign in</h1>
@@ -15,3 +18,4 @@
   </form>
 </section>
 {% endblock %}
+{% block footer %}<footer class="footer"><p class="slogans"><span>The past is in stock</span><span>Old is new</span><span>Reading is freedom</span></p></footer>{% endblock %}

@@ -1,0 +1,20 @@
+/* The brand's marks and frame (docs/brand.md), shared by the staff workbench and the sign-in pages: the
+   inline wordmark drawn by tools/brand/build.py (brand/wordmark.html), the tagline, the slogans and the
+   typewritten asides. Coloured only by the tokens in tokens.css, which a page links first. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.masthead { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; }
+.brand { margin: 0; line-height: 0; }
+.wordmark { display: block; height: 1.9rem; width: auto; }
+.wm-bar { fill: var(--fleet-color-ink); transform-box: fill-box; transform-origin: center; }
+.wm-cut { fill: var(--fleet-color-bg-elevated); }
+.wm-word { fill: var(--fleet-color-ink); }
+.wm-red { fill: var(--fleet-color-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .wm-bar { transition: transform .2s cubic-bezier(.2, 0, 0, 1); }
+  .brand:hover .wm-bar { transform: translate(-1px, -1.2px) rotate(-1.5deg); }   /* the redaction bar lifts */
+}
+.tagline { margin: 0; font: .9rem/1.2 var(--fleet-font-mono); color: var(--fleet-color-ink-muted); }
+.slogans { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 2rem; text-transform: uppercase;
+  font: .8rem/1.4 var(--fleet-font-mono); letter-spacing: .14em; color: var(--fleet-color-ink-muted); }
+.eyebrow { margin: -.4rem 0 .5rem; font: 700 .8rem/1.3 var(--fleet-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--fleet-color-accent); }
+.wink { font-family: var(--fleet-font-mono); color: var(--fleet-color-ink-muted); }
