@@ -2,7 +2,8 @@ name: CI
 
 # Adopted from bamr87/bamr87 via the standardize kit. A thin caller: the gate logic is shared and
 # versioned in bamr87/bamr87/.github/workflows/standard-ci.yml. Don't edit the logic here.
-# `python-extras: dev` installs pytest, ruff and the barcode reader, so the whole suite runs.
+# `python-extras: dev` installs pytest, ruff and the barcode reader. `test-command` runs tools/test.sh:
+# lint, the migration check, and the suite on a throwaway Postgres (pgvector) it starts in Docker.
 
 on:
   pull_request:
@@ -21,4 +22,5 @@ jobs:
     uses: bamr87/bamr87/.github/workflows/standard-ci.yml@v2
     with:
       python-extras: dev
+      test-command: tools/test.sh
     secrets: inherit

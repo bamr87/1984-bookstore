@@ -113,3 +113,14 @@ def test_json_logs_carry_the_fleet_fields_and_redact_tokens():
     entry = json.loads(JsonFormatter().format(record))
     assert entry["app"] == "1984-bookstore" and entry["version"] == __version__ and "sk-ant" not in entry["msg"] and "ghp_" not in entry["msg"]
     assert set(entry) >= {"ts", "level", "msg", "logger", "request_id", "app", "version"}
+
+
+def test_env_example_lists_every_setting():
+    """UPS-OPS-03: .env.example is complete: every variable bookstore.conf reads is in it."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    read = set(re.findall(r'env(?:\.get)?\(\s*"([A-Z][A-Z_0-9]+)"', (root / "src/bookstore/conf.py").read_text()))
+    listed = set(re.findall(r"^([A-Z][A-Z_0-9]+)=", (root / ".env.example").read_text(), re.M))
+    assert read - listed - {"NEO4J_PASSWORD"} == set()   # NEO4J_PASSWORD: an alias of BOOKSTORE_NEO4J_PASSWORD

@@ -1,30 +1,99 @@
-# docker compose up --build  ->  http://127.0.0.1:8040 (BOOKSTORE_APP_PORT moves the host port)
+# The whole shop on one machine: `docker compose up --build` -> http://127.0.0.1:8040
+# (BOOKSTORE_APP_PORT moves the host port). Postgres and Redis are the shop's own, in named volumes.
+# The server's copy is compose.prod.yml, which runs the published image instead of building it.
+x-fleet: &fleet
+  labels:
+    com.bamr87.fleet.repo: bash-365/1984-bookstore
+    com.bamr87.fleet.project: 1984-bookstore
+    com.bamr87.fleet.stack: python
+    com.bamr87.fleet.log_format: json
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-app: &app
+  <<: *fleet
+  build: .
+  image: 1984-bookstore:local
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    # On this machine, over plain http: development settings with Django's debug pages off. The server's
+    # compose.prod.yml runs with APP_ENV=production (https only, secure cookies, HSTS).
+    APP_ENV: development
+    BOOKSTORE_DEBUG: "false"
+    BOOKSTORE_SITE_URL: http://127.0.0.1:${BOOKSTORE_APP_PORT:-8040}
+    BOOKSTORE_BEHIND_PROXY: "false"
+    DATABASE_URL: postgres://bookstore:${POSTGRES_PASSWORD:-bookstore}@db:5432/bookstore
+    REDIS_URL: redis://redis:6379/0
+  volumes:
+    - bookstore-media:/data/media
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
 services:
+  db:
+    <<: *fleet
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: bookstore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bookstore}
+      POSTGRES_DB: bookstore
+    volumes:
+      - bookstore-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bookstore", "-d", "bookstore"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *fleet
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - bookstore-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "bookstore", "migrate", "--noinput"]
+    restart: "no"
+
   app:
-    build: .
-    image: 1984-bookstore:local
+    <<: *app
     ports:
       - "127.0.0.1:${BOOKSTORE_APP_PORT:-8040}:8040"
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      # in the volume whatever .env says: a .env written for running natively names a path relative to the checkout
-      BOOKSTORE_DB: /data/bookstore.db
-    volumes:
-      - bookstore-data:/data
-    labels:
-      com.bamr87.fleet.repo: bamr87/1984-bookstore
-      com.bamr87.fleet.project: 1984-bookstore
-      com.bamr87.fleet.stack: python
-      com.bamr87.fleet.log_format: json
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "bookstore", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "bookstore", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
 
 volumes:
-  bookstore-data:
-    # the catalog: named outright, so renaming the checkout's folder (which names the Compose project) keeps it
-    name: bookstore_bookstore-data
+  bookstore-pg:
+  bookstore-redis:
+  bookstore-media:
