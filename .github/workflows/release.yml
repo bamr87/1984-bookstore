@@ -1,0 +1,40 @@
+name: Release
+
+# kit: release-pipeline v0.2.0
+# Scaffolded from bamr87/bamr87 templates/release-pipeline — Conventional Commits drive release-please
+# (opens a release PR that bumps the version + CHANGELOG); merging it tags, releases, and publishes.
+# Shared logic lives in bamr87/.github. See release-please-config.json.
+#
+# This repo publishes a container image (ghcr.io/bash-365/1984-bookstore), not a PyPI package: the image
+# is what the shop's server runs (compose.prod.yml, docs/operations.md).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    uses: bamr87/.github/.github/workflows/release-please.yml@v1
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets: inherit
+
+  publish:
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    uses: bamr87/.github/.github/workflows/publish.yml@v1
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+      version: ${{ needs.release.outputs.version }}
+      pypi: false
+      ghcr: true
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    secrets: inherit

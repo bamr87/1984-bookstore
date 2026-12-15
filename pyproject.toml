@@ -1,6 +1,6 @@
 [project]
 name = "1984-bookstore"   # the distribution; the package and the commands stay `bookstore` (a Python name cannot start with a digit)
-version = "0.2.0"
+version = "0.1.0"
 description = "1984 Bookstore: catalog, inventory, sales and an online store and library for a shop of books, back from the memory hole"
 readme = "README.md"
 requires-python = ">=3.12"
