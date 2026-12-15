@@ -1,35 +1,56 @@
 """Shared fixtures. No test touches the network: providers answer from ``FakeWeb`` through httpx's
-MockTransport, so the real request building and response parsing still run."""
+MockTransport, so the real request building and response parsing still run. Every test runs against
+Postgres (``tools/test.sh`` starts a throwaway one), each in a transaction that is rolled back."""
 
 from __future__ import annotations
 
 import json
-import os
-from dataclasses import replace
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import httpx
 import pytest
+from rest_framework.test import APIClient
 
-from bookstore.config import Settings
-from bookstore.db import connect
-from bookstore.enrich import Lookup
+from bookstore.conf import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 LEGACY = ROOT / "legacy"
-SETTINGS_ENV = ("GOOGLE_BOOKS_API_KEY", "NEO4J_PASSWORD", "LOG_LEVEL", "LOG_FORMAT")   # read by load_settings, beside BOOKSTORE_*
 
 
 @pytest.fixture(autouse=True)
-def no_ambient_settings(monkeypatch, tmp_path):
-    """A shell's BOOKSTORE_* and a checkout's .env configure a real shop (its database, the local Open Library,
-    Ollama), so no test may see them: each runs without them, in its own folder. A test that needs a setting
-    passes it."""
-    for key in list(os.environ):
-        if key.startswith("BOOKSTORE_") or key in SETTINGS_ENV:
-            monkeypatch.delenv(key)
+def _db_and_folder(db, tmp_path, monkeypatch):
+    """Every test may use the database and runs in its own folder."""
     monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture
+def shop_settings() -> Settings:
+    """Settings for domain code that takes them: no waiting between requests, Open Library only."""
+    return Settings(app_env="test", request_interval=0.0, providers=("openlibrary",))
+
+
+@pytest.fixture
+def staff(django_user_model):
+    return django_user_model.objects.create_user("clerk@example.com", "a long test password", is_staff=True, name="Clerk")
+
+
+@pytest.fixture
+def owner(django_user_model):
+    return django_user_model.objects.create_superuser("owner@example.com", "a long test password", name="Owner")
+
+
+@pytest.fixture
+def api(staff) -> APIClient:
+    """An API client signed in as a staff member."""
+    client = APIClient()
+    client.force_authenticate(staff)
+    return client
+
+
+@pytest.fixture
+def anon() -> APIClient:
+    return APIClient()
 
 
 def ol_doc(title: str, authors: list[str], key: str, *, year: int | None = None, editions: int = 10, subjects: list[str] | None = None) -> dict[str, Any]:
@@ -119,34 +140,14 @@ class FakeWeb:
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
-    return Settings(db_path=tmp_path / "test.db", request_interval=0.0, providers=("openlibrary",))
-
-
-@pytest.fixture
-def conn(settings: Settings):
-    connection = connect(":memory:")
-    yield connection
-    connection.close()
-
-
-@pytest.fixture
 def web() -> FakeWeb:
     return FakeWeb()
 
 
 @pytest.fixture
-def make_lookup(conn, settings, web) -> Callable[..., Lookup]:
-    def make(**overrides: Any) -> Lookup:
-        client = httpx.Client(transport=httpx.MockTransport(web.handler), base_url="https://openlibrary.org")
-        return Lookup(conn, replace(settings, **overrides) if overrides else settings, client=client)
-
-    return make
-
-
-@pytest.fixture
-def lookup(make_lookup) -> Lookup:
-    return make_lookup()
+def http(web) -> httpx.Client:
+    """An httpx client whose every request FakeWeb answers."""
+    return httpx.Client(transport=httpx.MockTransport(web.handler), base_url="https://openlibrary.org")
 
 
 @pytest.fixture

@@ -27,3 +27,7 @@ book-inventory-digitized/*
 !book-inventory-digitized/README.md
 !book-inventory-digitized/audit-*.csv
 .DS_Store
+
+# Django: collectstatic's output and uploaded files (a shop's own data)
+staticfiles/
+media/

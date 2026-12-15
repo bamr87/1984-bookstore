@@ -1,0 +1,19 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ SHOP_NAME }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}Back from the memory hole: used and rare books, catalogued from the shop's 1978-84 inventory cards.{% endblock %}">
+  <link rel="icon" href="{% static 'brand/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'brand/base.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Skip to content</a>
+  {% block header %}<header class="masthead"><a class="wordmark" href="/">{{ SHOP_NAME }}</a></header>{% endblock %}
+  <main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+  {% block footer %}<footer class="footer"><p>The past is in stock · Old is new · Reading is freedom</p></footer>{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,60 +1,81 @@
 [project]
 name = "1984-bookstore"   # the distribution; the package and the commands stay `bookstore` (a Python name cannot start with a digit)
-version = "0.1.0"
-description = "1984 Bookstore: scan, catalog, track, search, organize and analyze a stock of books, back from the memory hole"
+version = "0.2.0"
+description = "1984 Bookstore: catalog, inventory, sales and an online store and library for a shop of books, back from the memory hole"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-authors = [{ name = "bamr87" }]
-keywords = ["bookstore", "1984", "inventory", "isbn", "catalog", "open-library", "barcode"]
+authors = [{ name = "BASH Consulting LLC" }]
+keywords = ["bookstore", "1984", "inventory", "isbn", "catalog", "ecommerce", "point-of-sale", "open-library", "django"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "Framework :: FastAPI",
+  "Framework :: Django",
+  "Framework :: Django :: 6",
   "Topic :: Office/Business",
+  "Topic :: Office/Business :: Financial :: Point-Of-Sale",
 ]
 # Fleet rule: dependencies float to their latest release (lower bounds only, no pins or ceilings).
 dependencies = [
-  "fastapi>=0.110",
-  "uvicorn>=0.27",
-  "typer>=0.12",
-  "httpx>=0.27",
+  "django>=6.1",
+  "djangorestframework>=3.16",
+  "drf-spectacular>=0.28",
+  "django-allauth>=65.10",
+  "django-filter>=25",
+  "django-redis>=6",
+  "django-typer>=3.2",
+  "dj-database-url>=3",
+  "psycopg[binary]>=3.2",
+  "pgvector>=0.4",
+  "celery>=5.5",
+  "redis>=6",
+  "whitenoise>=6.9",
+  "gunicorn>=23",
+  "uvicorn[standard]>=0.35",
+  "httpx>=0.28",
   "rapidfuzz>=3.14.7",
-  "pydantic>=2",
-  "python-multipart",
+  "pydantic>=2.10",
+  "typer>=0.16",
+  "stripe>=12",
+  "sentry-sdk>=2.30",
 ]
 
 [project.optional-dependencies]
-scan = ["zxing-cpp>=2.2", "pillow>=10"]   # read ISBN barcodes from photos
-graph = ["neo4j>=5.20"]                    # the Neo4j graph of Open Library and the shop
-mcp = ["mcp>=1.6", "neo4j>=5.20"]          # the MCP server for AI tools
-dev = ["pytest>=8", "ruff>=0.5", "zxing-cpp>=2.2", "pillow>=10", "mcp>=1.6"]
+scan = ["zxing-cpp>=2.2", "pillow>=11"]   # read ISBN barcodes from photos
+graph = ["neo4j>=5.28"]                    # the Neo4j graph of Open Library and the shop
+mcp = ["mcp>=1.10", "neo4j>=5.28"]         # the MCP server for AI tools
+dev = ["pytest>=8.4", "pytest-django>=4.11", "ruff>=0.12", "zxing-cpp>=2.2", "pillow>=11", "mcp>=1.10", "neo4j>=5.28"]
 
 [project.urls]
-Homepage = "https://github.com/bamr87/1984-bookstore"
-Changelog = "https://github.com/bamr87/1984-bookstore/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/bash-365/1984-bookstore"
+Changelog = "https://github.com/bash-365/1984-bookstore/blob/main/CHANGELOG.md"
 
 [project.scripts]
-bookstore = "bookstore.cli:app"
-bookstore-mcp = "bookstore.mcp_server:main"
+bookstore = "bookstore.manage:main"
+bookstore-mcp = "bookstore.mcp.server:main"
 
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["bookstore*"]
 
 [tool.setuptools.package-data]
-"bookstore.web" = ["static/*"]
+"*" = ["static/**/*", "templates/**/*", "*.sql", "fixtures/*"]
 
 [tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning:celery.*", "ignore:No directory at:UserWarning"]
 
 [tool.ruff]
 line-length = 140
 target-version = "py312"
+extend-exclude = ["src/bookstore/*/migrations/*"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "B", "I"]
-ignore = ["E501", "E731", "B008"]   # long SQL lines read better whole; B008 is the typer/FastAPI idiom
+select = ["E", "F", "W", "B", "I", "DJ"]
+ignore = ["E501", "E731", "B008", "DJ001"]   # long SQL lines read better whole; B008 is the typer idiom; DJ001: a missing value is NULL, not "", as the API has always said

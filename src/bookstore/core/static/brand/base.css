@@ -1,0 +1,19 @@
+@import url("tokens.css");
+/* The frame every server-rendered page shares: the storefront, sign-in, the back office's own pages. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 var(--fleet-font-sans); background: var(--fleet-color-bg); color: var(--fleet-color-ink);
+  min-height: 100vh; display: flex; flex-direction: column; }
+a { color: var(--fleet-color-ink); }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; background: var(--fleet-color-bg-elevated); padding: .5rem; z-index: 10; }
+.masthead { border-top: 5px solid var(--fleet-color-accent); border-bottom: 1px solid var(--fleet-color-border); background: var(--fleet-color-bg-elevated); padding: .75rem 1.25rem; }
+.wordmark { font-weight: 800; letter-spacing: .04em; text-transform: uppercase; text-decoration: none; }
+main { flex: 1 0 auto; width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.25rem; }
+.footer { border-top: 1px solid var(--fleet-color-border); padding: 1rem 1.25rem; font: .8rem var(--fleet-font-mono); color: var(--fleet-color-ink-muted); text-transform: uppercase; text-align: center; }
+.panel { background: var(--fleet-color-bg-elevated); border: 1px solid var(--fleet-color-border); border-radius: var(--fleet-radius-base); padding: 1.25rem; }
+.panel.narrow { max-width: 26rem; margin: 2rem auto; }
+.panel form { display: grid; gap: .5rem; }
+label { font-size: .9rem; color: var(--fleet-color-ink-muted); }
+input, select, textarea { font: inherit; color: var(--fleet-color-ink); background: var(--fleet-color-bg); border: 1px solid var(--fleet-color-border); border-radius: var(--fleet-radius-base); padding: .5rem .7rem; min-height: 2.5rem; }
+button, .button { font: inherit; background: var(--fleet-color-primary); color: var(--fleet-color-on-primary); border: 1px solid var(--fleet-color-primary); border-radius: var(--fleet-radius-base); padding: .5rem 1rem; cursor: pointer; text-decoration: none; display: inline-block; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--fleet-color-accent); outline-offset: 2px; }
+.error { color: var(--fleet-color-danger); }
