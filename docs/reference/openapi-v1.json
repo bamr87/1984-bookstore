@@ -388,6 +388,160 @@
         },
         "type": "object"
       },
+      "ScanAcceptInRequest": {
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "nullable": true,
+            "type": "array"
+          },
+          "candidate": {
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "isbn": {
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "receive": {
+            "maximum": 500,
+            "minimum": 0,
+            "nullable": true,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ScanBulkAcceptInRequest": {
+        "properties": {
+          "apply": {
+            "default": false,
+            "type": "boolean"
+          },
+          "limit": {
+            "maximum": 5000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "min_score": {
+            "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.5,
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_score"
+        ],
+        "type": "object"
+      },
+      "ScanInRequest": {
+        "properties": {
+          "authors": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "code": {
+            "description": "An ISBN or a barcode payload",
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "condition": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "cost": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "price": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "receive": {
+            "default": 0,
+            "maximum": 500,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ScanNoteInRequest": {
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ScanPhotoInRequest": {
+        "properties": {
+          "condition": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "image": {
+            "format": "binary",
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "price": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "receive": {
+            "default": 0,
+            "maximum": 500,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "type": "object"
+      },
       "SellInRequest": {
         "properties": {
           "channel": {
@@ -439,6 +593,18 @@
       }
     },
     "securitySchemes": {
+      "apiKeyBearer": {
+        "bearerFormat": "bk_<prefix>_<secret>",
+        "description": "An API key from `bookstore apikey issue`, as `Authorization: Bearer bk_…`",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "apiKeyHeader": {
+        "description": "The same key in the X-API-Key header",
+        "in": "header",
+        "name": "X-API-Key",
+        "type": "apiKey"
+      },
       "cookieAuth": {
         "in": "cookie",
         "name": "sessionid",
@@ -456,7 +622,7 @@
     "/api/v1/analytics/aging": {
       "get": {
         "description": "In-stock copies by how long they have been on the shelf.",
-        "operationId": "analytics_aging_retrieve",
+        "operationId": "aging_get",
         "responses": {
           "200": {
             "content": {
@@ -472,6 +638,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -483,7 +653,7 @@
     "/api/v1/analytics/breakdown": {
       "get": {
         "description": "Titles, in-stock copies, stock value, units sold and market value, grouped by one dimension.",
-        "operationId": "analytics_breakdown_retrieve",
+        "operationId": "breakdown_get",
         "parameters": [
           {
             "description": "* `subject` - subject\n* `author` - author\n* `location` - location\n* `condition` - condition\n* `decade` - decade\n* `binding` - binding\n* `publisher` - publisher\n* `source` - source",
@@ -531,6 +701,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -542,7 +716,7 @@
     "/api/v1/analytics/sales": {
       "get": {
         "description": "Units, revenue and margin per period, oldest first. Cancelled orders and returned copies are not sales.",
-        "operationId": "analytics_sales_retrieve",
+        "operationId": "sales_get",
         "parameters": [
           {
             "description": "The latest periods with a sale",
@@ -587,6 +761,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -598,7 +776,7 @@
     "/api/v1/analytics/sell-through": {
       "get": {
         "description": "Per subject, the share of copies sold: sold / (sold + in stock).",
-        "operationId": "analytics_sell_through_retrieve",
+        "operationId": "sell_through_get",
         "parameters": [
           {
             "in": "query",
@@ -626,6 +804,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -637,7 +819,7 @@
     "/api/v1/analytics/slow-movers": {
       "get": {
         "description": "In-stock copies older than `days`, oldest first: candidates for a markdown or the bargain cart.",
-        "operationId": "analytics_slow_movers_retrieve",
+        "operationId": "slow_movers_get",
         "parameters": [
           {
             "description": "On the shelf at least this long",
@@ -675,6 +857,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -686,7 +872,7 @@
     "/api/v1/analytics/summary": {
       "get": {
         "description": "Stock, value, sales, intake, the market and catalog quality at a glance.",
-        "operationId": "analytics_summary_retrieve",
+        "operationId": "summary_get",
         "responses": {
           "200": {
             "content": {
@@ -702,6 +888,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -713,7 +903,7 @@
     "/api/v1/analytics/top-sellers": {
       "get": {
         "description": "The books that sold the most copies, then the most money.",
-        "operationId": "analytics_top_sellers_retrieve",
+        "operationId": "top_sellers_get",
         "parameters": [
           {
             "description": "Sold in the last this many days (default: ever)",
@@ -750,6 +940,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -760,13 +954,25 @@
     },
     "/api/v1/books": {
       "get": {
-        "operationId": "books_retrieve",
+        "operationId": "books_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -776,7 +982,7 @@
         ]
       },
       "post": {
-        "operationId": "books_create",
+        "operationId": "books_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -799,10 +1005,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -814,7 +1032,7 @@
     },
     "/api/v1/books/{book_id}": {
       "delete": {
-        "operationId": "books_destroy",
+        "operationId": "book_delete",
         "parameters": [
           {
             "in": "path",
@@ -832,6 +1050,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -840,7 +1062,7 @@
         ]
       },
       "get": {
-        "operationId": "books_retrieve_2",
+        "operationId": "book_get",
         "parameters": [
           {
             "in": "path",
@@ -853,10 +1075,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -866,7 +1100,7 @@
         ]
       },
       "patch": {
-        "operationId": "books_partial_update",
+        "operationId": "book_patch",
         "parameters": [
           {
             "in": "path",
@@ -898,10 +1132,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -913,7 +1159,7 @@
     },
     "/api/v1/books/{book_id}/copies": {
       "post": {
-        "operationId": "books_copies_create",
+        "operationId": "receive_post",
         "parameters": [
           {
             "in": "path",
@@ -945,10 +1191,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -958,9 +1216,58 @@
         ]
       }
     },
+    "/api/v1/books/{book_id}/editions/{edition_id}/confirm": {
+      "post": {
+        "description": "A person confirms one of the book's ranked editions: it becomes the book's ISBN, publisher and year.",
+        "operationId": "confirm_edition_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "edition_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "books"
+        ]
+      }
+    },
     "/api/v1/books/{book_id}/history": {
       "get": {
-        "operationId": "books_history_retrieve",
+        "operationId": "book_history_get",
         "parameters": [
           {
             "in": "path",
@@ -973,10 +1280,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -988,7 +1307,7 @@
     },
     "/api/v1/books/{book_id}/merge": {
       "post": {
-        "operationId": "books_merge_create",
+        "operationId": "merge_post",
         "parameters": [
           {
             "in": "path",
@@ -1021,10 +1340,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1036,7 +1367,7 @@
     },
     "/api/v1/books/{book_id}/tags": {
       "post": {
-        "operationId": "books_tags_create",
+        "operationId": "book_tags_post",
         "parameters": [
           {
             "in": "path",
@@ -1069,10 +1400,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1084,7 +1427,7 @@
     },
     "/api/v1/books/{book_id}/tags/{tag}": {
       "delete": {
-        "operationId": "books_tags_destroy",
+        "operationId": "book_tag_delete",
         "parameters": [
           {
             "in": "path",
@@ -1110,6 +1453,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -1121,7 +1468,7 @@
     "/api/v1/browse": {
       "get": {
         "description": "The catalog's facets with book counts, among the books the filters leave (the whole catalog with none):\nsections, subjects, authors, publishers, decades, collections, bindings, market-value bands, and how many\nbooks are in stock, have a cover, were priced by the market and read rare or scarce.",
-        "operationId": "browse_retrieve",
+        "operationId": "browse_get",
         "parameters": [
           {
             "description": "Every word in the book's authors, as a prefix",
@@ -1317,6 +1664,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -1327,13 +1678,25 @@
     },
     "/api/v1/collections": {
       "get": {
-        "operationId": "collections_retrieve",
+        "operationId": "collections_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1343,7 +1706,7 @@
         ]
       },
       "post": {
-        "operationId": "collections_create",
+        "operationId": "collections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1366,10 +1729,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1381,7 +1756,7 @@
     },
     "/api/v1/collections/{name}": {
       "get": {
-        "operationId": "collections_retrieve_2",
+        "operationId": "collection_get",
         "parameters": [
           {
             "in": "path",
@@ -1394,10 +1769,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1409,7 +1796,7 @@
     },
     "/api/v1/collections/{name}/books": {
       "post": {
-        "operationId": "collections_books_create",
+        "operationId": "collection_books_post",
         "parameters": [
           {
             "in": "path",
@@ -1442,10 +1829,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1457,13 +1856,25 @@
     },
     "/api/v1/copies": {
       "get": {
-        "operationId": "copies_retrieve",
+        "operationId": "copies_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1475,7 +1886,7 @@
     },
     "/api/v1/copies/{ref}": {
       "get": {
-        "operationId": "copies_retrieve_2",
+        "operationId": "copy_get",
         "parameters": [
           {
             "in": "path",
@@ -1488,10 +1899,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1501,7 +1924,7 @@
         ]
       },
       "patch": {
-        "operationId": "copies_partial_update",
+        "operationId": "copy_patch",
         "parameters": [
           {
             "in": "path",
@@ -1533,10 +1956,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1548,7 +1983,7 @@
     },
     "/api/v1/copies/{ref}/release": {
       "post": {
-        "operationId": "copies_release_create",
+        "operationId": "release_post",
         "parameters": [
           {
             "in": "path",
@@ -1561,10 +1996,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1576,7 +2023,7 @@
     },
     "/api/v1/copies/{ref}/reserve": {
       "post": {
-        "operationId": "copies_reserve_create",
+        "operationId": "reserve_post",
         "parameters": [
           {
             "in": "path",
@@ -1608,10 +2055,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1623,7 +2082,7 @@
     },
     "/api/v1/copies/{ref}/return": {
       "post": {
-        "operationId": "copies_return_create",
+        "operationId": "return_copy_post",
         "parameters": [
           {
             "in": "path",
@@ -1636,10 +2095,22 @@
         ],
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1651,7 +2122,7 @@
     },
     "/api/v1/copies/{ref}/sell": {
       "post": {
-        "operationId": "copies_sell_create",
+        "operationId": "sell_post",
         "parameters": [
           {
             "in": "path",
@@ -1683,10 +2154,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1698,7 +2181,7 @@
     },
     "/api/v1/copies/{ref}/withdraw": {
       "post": {
-        "operationId": "copies_withdraw_create",
+        "operationId": "withdraw_post",
         "parameters": [
           {
             "in": "path",
@@ -1731,10 +2214,22 @@
         },
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1746,13 +2241,25 @@
     },
     "/api/v1/duplicates": {
       "get": {
-        "operationId": "duplicates_retrieve",
+        "operationId": "duplicates_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1764,13 +2271,25 @@
     },
     "/api/v1/events": {
       "get": {
-        "operationId": "events_retrieve",
+        "operationId": "events_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1783,7 +2302,7 @@
     "/api/v1/exports/{kind}": {
       "get": {
         "description": "The catalog (`books.csv`) or the copies (`copies.csv`) as a CSV file for a spreadsheet.",
-        "operationId": "exports_retrieve",
+        "operationId": "export_get",
         "parameters": [
           {
             "in": "query",
@@ -1819,6 +2338,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -1829,13 +2352,25 @@
     },
     "/api/v1/locations": {
       "get": {
-        "operationId": "locations_retrieve",
+        "operationId": "locations_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -1845,10 +2380,464 @@
         ]
       }
     },
+    "/api/v1/scans": {
+      "get": {
+        "operationId": "scans_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "accepted",
+                "pending",
+                "rejected",
+                "review"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      },
+      "post": {
+        "operationId": "scans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/accept-best": {
+      "post": {
+        "operationId": "accept_best_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanBulkAcceptInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanBulkAcceptInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanBulkAcceptInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/image": {
+      "post": {
+        "description": "A photo of a book's barcode: every ISBN in it is scanned, and the photo kept with each scan.",
+        "operationId": "scan_photo_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanPhotoInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/{scan_id}": {
+      "get": {
+        "operationId": "scan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/{scan_id}/accept": {
+      "post": {
+        "operationId": "accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanAcceptInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanAcceptInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanAcceptInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/{scan_id}/image": {
+      "get": {
+        "description": "The photo a scan was read from, or the page image of a digitized inventory card (needs BOOKSTORE_CARD_IMAGES).",
+        "operationId": "scan_image_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "image",
+                "json"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/{scan_id}/reject": {
+      "post": {
+        "operationId": "reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanNoteInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanNoteInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanNoteInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/v1/scans/{scan_id}/retry": {
+      "post": {
+        "operationId": "retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "scans"
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "description": "The catalog's books, matched, filtered, sorted and grouped: Search and Browse both list from here.\nEvery word must appear, as a prefix; when none matches exactly, the closest spellings come back with\n`fuzzy` set (and no next page).",
-        "operationId": "search_retrieve",
+        "operationId": "search_books_get",
         "parameters": [
           {
             "description": "Every word in the book's authors, as a prefix",
@@ -2104,6 +3093,10 @@
         },
         "security": [
           {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
             "cookieAuth": []
           }
         ],
@@ -2114,13 +3107,25 @@
     },
     "/api/v1/shelving-plan": {
       "get": {
-        "operationId": "shelving_plan_retrieve",
+        "operationId": "plan_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -2132,13 +3137,25 @@
     },
     "/api/v1/shelving-plan/apply": {
       "post": {
-        "operationId": "shelving_plan_apply_create",
+        "operationId": "apply_post",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }
@@ -2150,13 +3167,25 @@
     },
     "/api/v1/tags": {
       "get": {
-        "operationId": "tags_retrieve",
+        "operationId": "tags_get",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
           {
             "cookieAuth": []
           }

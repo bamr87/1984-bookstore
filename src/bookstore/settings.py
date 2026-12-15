@@ -22,6 +22,7 @@ ALLOWED_HOSTS = list(SHOP.allowed_hosts)
 CSRF_TRUSTED_ORIGINS = [SHOP.site_url] if SHOP.site_url.startswith("https://") else []
 
 INSTALLED_APPS = [
+    "bookstore.accounts",   # first: its registration/ templates win over the admin's of the same name
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -36,7 +37,6 @@ INSTALLED_APPS = [
     "django_filters",
     "django_typer",
     "bookstore.core",
-    "bookstore.accounts",
     "bookstore.catalog",
     "bookstore.inventory",
     "bookstore.sales",
@@ -175,7 +175,9 @@ SECURE_CSP = {
     "default-src": [CSP.SELF],
     "script-src": [CSP.SELF, CSP.NONCE],
     "style-src": [CSP.SELF],
-    "img-src": [CSP.SELF, "data:", "https://covers.openlibrary.org", "https://*.stripe.com"],
+    # Open Library's covers redirect to the Internet Archive; Google Books' come from its own hosts.
+    "img-src": [CSP.SELF, "data:", "https://covers.openlibrary.org", "https://archive.org", "https://*.archive.org",
+                "https://books.google.com", "https://*.googleusercontent.com", "https://*.stripe.com"],
     "connect-src": [CSP.SELF],
     "frame-src": [CSP.SELF, "https://js.stripe.com", "https://checkout.stripe.com"],
     "form-action": [CSP.SELF, "https://checkout.stripe.com"],

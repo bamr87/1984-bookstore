@@ -39,7 +39,7 @@ The novel's coined words are free to use: memory hole, rectification, vaporized,
 
 ## Colours
 
-Every colour is a design token under the fleet's names (UPS-FE-01, UPS-FE-02), defined once at the top of `bookstore/web/static/app.css`. Light mode is newsprint, ink and the Party's red; dark mode is the telescreen.
+Every colour is a design token under the fleet's names (UPS-FE-01, UPS-FE-02), defined once in `src/bookstore/core/static/brand/tokens.css`, the only stylesheet with colour literals. Light mode is newsprint, ink and the Party's red; dark mode is the telescreen.
 
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ All the marks are drawn by `tools/brand/build.py` from one set of block letters 
 
 ```bash
 python tools/brand/build.py            # favicon, README wordmarks, the header's inline wordmark
-python tools/brand/build.py --social   # also bookstore/web/static/social.png (needs Chrome or Chromium)
+python tools/brand/build.py --social   # also src/bookstore/core/static/brand/social.png (needs Chrome or Chromium)
 ```
 
 `tests/test_brand.py` fails while any generated file is stale.
@@ -78,8 +78,8 @@ python tools/brand/build.py --social   # also bookstore/web/static/social.png (n
 | --- | --- | --- |
 | Wordmark | inline in `index.html`, between the `wordmark` comments | "1984" reversed out of a black redaction bar, lifted off a red one, then BOOKSTORE. Coloured by the tokens, so it follows light and dark. On hover the bar lifts a little further; not under `prefers-reduced-motion` |
 | README wordmark | `docs/brand/wordmark-light.svg`, `docs/brand/wordmark-dark.svg` | The same, with literal colours, chosen by `<picture>` |
-| Favicon | `bookstore/web/static/favicon.svg` | An inventory card with its red header rule, and the bar with "84" |
-| Social image | `bookstore/web/static/social.png` | 1200 × 630: the stacked wordmark, the tagline and the footer's slogans |
+| Favicon | `src/bookstore/core/static/brand/favicon.svg` | An inventory card with its red header rule, and the bar with "84" |
+| Social image | `src/bookstore/core/static/brand/social.png` | 1200 × 630: the stacked wordmark, the tagline and the footer's slogans |
 
 The motif is the redaction bar: a record blacked out, and now lifting.
 

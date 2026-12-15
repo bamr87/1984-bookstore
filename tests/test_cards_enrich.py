@@ -80,7 +80,6 @@ def test_cards_match_from_the_mirror_and_editions_rank_on_the_card(loaded, web):
     assert editions.cards_for_book(dryden)[0]["code"] == "MB22"
 
 
-@pytest.mark.skip(reason="waits on the search port: bookstore.catalog.search is a contract stub in this worktree")
 def test_search_finds_a_book_by_a_probable_editions_isbn(loaded):
     from bookstore.catalog import search
 
@@ -106,7 +105,6 @@ def test_book_api_shows_card_editions_and_image(client):
     assert "brit" in book["tags"] and "Inventory cards 1978-1984" in book["collections"]
 
 
-@pytest.mark.skip(reason="waits on the search port: /api/v1/search is a contract stub in this worktree")
 def test_book_api_search_finds_a_probable_editions_isbn(client):
     austen = book_of("page-2379")
     assert client.get("/api/v1/search", {"q": f"isbn:{PENGUIN_MP}"}).json()["items"][0]["id"] == str(austen)
@@ -141,7 +139,6 @@ def test_confirming_an_edition_makes_it_the_books_isbn(client, loaded):
     assert BookEdition.objects.filter(book_id=austen, confirmed=True).count() == 1
 
 
-@pytest.mark.skip(reason="waits on the search port: /api/v1/browse is a contract stub in this worktree")
 def test_browse_lists_sections_and_collections(client):
     facets = client.get("/api/v1/browse").json()
     sections = {f["value"]: f["books"] for f in facets["sections"]}
