@@ -19,6 +19,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
     path("staff/", include("bookstore.staff.urls")),
+    path("covers/", include("bookstore.enrich.urls")),
 ]
 
 if settings.DEBUG:
