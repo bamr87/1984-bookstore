@@ -1,0 +1,226 @@
+"""The shop's settings, read once from the environment (and an optional ``.env``) into a typed object
+(UPS-OPS-01). Django's own settings module is built from it; domain code takes a ``Settings`` argument
+so a test can pass its own.
+
+Every variable is optional in development; ``.env.example`` lists them with their defaults. Production
+(``APP_ENV=production``) refuses to start without the ones it cannot guess, and names them.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from pathlib import Path
+from typing import Mapping
+from urllib.parse import urlparse
+
+from . import SLUG, __version__
+
+PROVIDERS = ("openlibrary", "googlebooks")
+MARKET_SOURCES = ("betterworldbooks", "ebay")
+APP_ENVS = ("development", "test", "production")
+DEV_SECRET = "dev-only-not-a-secret-1984-bookstore"
+
+
+class ConfigError(ValueError):
+    """A setting is missing or malformed; the message names the variable."""
+
+
+def _read_dotenv(path: Path) -> dict[str, str]:
+    """``KEY=VALUE`` lines; never executed. Values already in the environment win."""
+    values: dict[str, str] = {}
+    if not path.is_file():
+        return values
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def _base_price(text: str | None) -> int:
+    """BOOKSTORE_BASE_PRICE ("19.84", "0" for none) as cents; unset, the shop's $19.84."""
+    if text is None or not text.strip():
+        return 1984
+    from .core.money import parse
+
+    cents = parse(text)
+    if cents is None or cents < 0:
+        raise ConfigError(f"BOOKSTORE_BASE_PRICE is not a price: {text!r}")
+    return cents
+
+
+def _flag(value: str | None, default: bool = False) -> bool:
+    if value is None or value == "":
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _list(value: str | None) -> tuple[str, ...]:
+    return tuple(v.strip() for v in (value or "").split(",") if v.strip())
+
+
+def _path(value: str | None) -> Path | None:
+    return Path(value).expanduser() if value else None
+
+
+@dataclass(frozen=True)
+class Settings:
+    # -- the platform ------------------------------------------------------------------------------
+    app_env: str = "development"             # APP_ENV: development | test | production
+    debug: bool = False                      # BOOKSTORE_DEBUG: Django's debug pages (never in production)
+    secret_key: str = DEV_SECRET             # BOOKSTORE_SECRET_KEY: required in production
+    secret_key_fallbacks: tuple[str, ...] = ()   # BOOKSTORE_SECRET_KEY_FALLBACKS: keys being rotated out (sessions, API keys)
+    allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "[::1]")
+    site_url: str = "http://127.0.0.1:8040"  # BOOKSTORE_SITE_URL: the public address (links in emails, Stripe's return pages)
+    database_url: str = "postgres://bookstore:bookstore@127.0.0.1:5432/bookstore"
+    redis_url: str | None = None             # REDIS_URL: the cache, the task queue and rate limits; empty: in-process
+    behind_proxy: bool = False               # BOOKSTORE_BEHIND_PROXY: trust X-Forwarded-Proto from the reverse proxy
+    media_root: Path = Path("media")         # BOOKSTORE_MEDIA_ROOT: uploaded scans and card images
+    static_root: Path = Path("staticfiles")  # BOOKSTORE_STATIC_ROOT: collectstatic's output
+    email_url: str = "console://"            # BOOKSTORE_EMAIL_URL: smtp://user:pass@host:587?tls=1, or console://
+    email_from: str = "1984 Bookstore <shop@localhost>"
+    sentry_dsn: str | None = None
+    git_sha: str | None = None
+    built_at: str | None = None
+    log_level: str = "INFO"
+    log_format: str = "text"
+    cors_origins: tuple[str, ...] = field(default_factory=tuple)
+    # -- the catalog and intake ----------------------------------------------------------------------
+    offline: bool = False
+    user_agent: str = f"{SLUG}/{__version__}"
+    providers: tuple[str, ...] = PROVIDERS
+    google_books_api_key: str | None = None
+    auto_accept: float = 0.88
+    review_floor: float = 0.45
+    request_interval: float = 1.0
+    http_timeout: float = 15.0
+    cache_days: int = 90
+    currency: str = "USD"
+    openlibrary_mirror: Path | None = None   # a file built by `bookstore mirror build`: answers Open Library questions locally
+    card_images: Path | None = None          # the folder holding digitized cards' page images (pages/page-NNNN.png)
+    covers_dir: Path | None = None           # local front covers ({cover id}-{size}.jpg), served at /covers/
+    ocrmd_root: Path | None = None           # ocrmd's root folder: `bookstore text import --doc SLUG` finds its exports there
+    # -- AI and the graph ----------------------------------------------------------------------------
+    ollama_url: str | None = None            # a local Ollama for embeddings, search by meaning and questions
+    embed_model: str = "nomic-embed-text"
+    chat_model: str = "qwen3:8b"
+    neo4j_uri: str | None = None
+    neo4j_user: str = "neo4j"
+    neo4j_password: str | None = None
+    # -- the market ----------------------------------------------------------------------------------
+    market_sources: tuple[str, ...] = ("betterworldbooks",)
+    market_max_age_days: int = 30
+    ebay_client_id: str | None = None        # eBay's Browse API (an application key pair from developer.ebay.com)
+    ebay_client_secret: str | None = None
+    ebay_marketplace: str = "EBAY_US"
+    base_price_cents: int = 1984             # the shop's base price, added to every book's estimated value for its total
+
+    @property
+    def production(self) -> bool:
+        return self.app_env == "production"
+
+    def override(self, **changes) -> "Settings":
+        return replace(self, **changes)
+
+
+def load_settings(env: Mapping[str, str] | None = None, dotenv: Path | None = Path(".env")) -> Settings:
+    """Build Settings from ``env`` (default: ``os.environ`` over ``.env``)."""
+    if env is None:
+        merged = _read_dotenv(dotenv) if dotenv else {}
+        merged.update(os.environ)
+        env = merged
+    app_env = (env.get("APP_ENV") or "development").strip().lower()
+    if app_env not in APP_ENVS:
+        raise ConfigError(f"APP_ENV must be one of {', '.join(APP_ENVS)}, not {app_env!r}")
+    production = app_env == "production"
+
+    providers = _list(env.get("BOOKSTORE_PROVIDERS", ",".join(PROVIDERS)))
+    unknown = sorted(set(providers) - set(PROVIDERS))
+    if unknown:
+        raise ConfigError(f"BOOKSTORE_PROVIDERS names unknown providers: {', '.join(unknown)} (known: {', '.join(PROVIDERS)})")
+    market = _list(env.get("BOOKSTORE_MARKET_SOURCES", "betterworldbooks"))
+    unknown = sorted(set(market) - set(MARKET_SOURCES))
+    if unknown:
+        raise ConfigError(f"BOOKSTORE_MARKET_SOURCES names unknown sources: {', '.join(unknown)} (known: {', '.join(MARKET_SOURCES)})")
+
+    missing = [name for name in ("BOOKSTORE_SECRET_KEY", "BOOKSTORE_ALLOWED_HOSTS", "BOOKSTORE_SITE_URL", "DATABASE_URL")
+               if production and not env.get(name)]
+    if missing:
+        raise ConfigError(f"production needs {', '.join(missing)} (see .env.example)")
+    secret = env.get("BOOKSTORE_SECRET_KEY") or DEV_SECRET
+    if production and (secret == DEV_SECRET or len(secret) < 40):
+        raise ConfigError("BOOKSTORE_SECRET_KEY must be a random string of at least 40 characters in production")
+    site_url = (env.get("BOOKSTORE_SITE_URL") or "http://127.0.0.1:8040").rstrip("/")
+    if urlparse(site_url).scheme not in ("http", "https"):
+        raise ConfigError(f"BOOKSTORE_SITE_URL must be an http(s) address, not {site_url!r}")
+    if production and not site_url.startswith("https://"):
+        raise ConfigError("BOOKSTORE_SITE_URL must be https:// in production")
+
+    settings = Settings(
+        app_env=app_env,
+        debug=_flag(env.get("BOOKSTORE_DEBUG"), default=app_env == "development") and not production,
+        secret_key=secret,
+        secret_key_fallbacks=_list(env.get("BOOKSTORE_SECRET_KEY_FALLBACKS")),
+        allowed_hosts=_list(env.get("BOOKSTORE_ALLOWED_HOSTS")) or Settings.allowed_hosts,
+        site_url=site_url,
+        database_url=env.get("DATABASE_URL") or Settings.database_url,
+        redis_url=env.get("REDIS_URL") or None,
+        behind_proxy=_flag(env.get("BOOKSTORE_BEHIND_PROXY")),
+        media_root=_path(env.get("BOOKSTORE_MEDIA_ROOT")) or Settings.media_root,
+        static_root=_path(env.get("BOOKSTORE_STATIC_ROOT")) or Settings.static_root,
+        email_url=env.get("BOOKSTORE_EMAIL_URL") or "console://",
+        email_from=env.get("BOOKSTORE_EMAIL_FROM") or Settings.email_from,
+        sentry_dsn=env.get("SENTRY_DSN") or None,
+        git_sha=env.get("GIT_SHA") or None,
+        built_at=env.get("BUILT_AT") or None,
+        log_level=(env.get("LOG_LEVEL") or "INFO").upper(),
+        log_format=(env.get("LOG_FORMAT") or ("json" if production else "text")).lower(),
+        cors_origins=_list(env.get("BOOKSTORE_CORS_ORIGINS")),
+        offline=_flag(env.get("BOOKSTORE_OFFLINE")),
+        user_agent=env.get("BOOKSTORE_USER_AGENT") or f"{SLUG}/{__version__}",
+        providers=providers,
+        google_books_api_key=env.get("GOOGLE_BOOKS_API_KEY") or None,
+        auto_accept=float(env.get("BOOKSTORE_AUTO_ACCEPT", 0.88)),
+        review_floor=float(env.get("BOOKSTORE_REVIEW_FLOOR", 0.45)),
+        request_interval=float(env.get("BOOKSTORE_REQUEST_INTERVAL", 1.0)),
+        http_timeout=float(env.get("BOOKSTORE_HTTP_TIMEOUT", 15.0)),
+        cache_days=int(env.get("BOOKSTORE_CACHE_DAYS", 90)),
+        currency=(env.get("BOOKSTORE_CURRENCY") or "USD").upper(),
+        openlibrary_mirror=_path(env.get("BOOKSTORE_OPENLIBRARY_MIRROR")),
+        card_images=_path(env.get("BOOKSTORE_CARD_IMAGES")),
+        covers_dir=_path(env.get("BOOKSTORE_COVERS")),
+        ocrmd_root=_path(env.get("BOOKSTORE_OCRMD_ROOT")),
+        ollama_url=env.get("BOOKSTORE_OLLAMA_URL") or None,
+        embed_model=env.get("BOOKSTORE_EMBED_MODEL") or "nomic-embed-text",
+        chat_model=env.get("BOOKSTORE_CHAT_MODEL") or "qwen3:8b",
+        neo4j_uri=env.get("BOOKSTORE_NEO4J_URI") or None,
+        neo4j_user=env.get("BOOKSTORE_NEO4J_USER") or "neo4j",
+        neo4j_password=env.get("BOOKSTORE_NEO4J_PASSWORD") or env.get("NEO4J_PASSWORD") or None,
+        market_sources=market,
+        market_max_age_days=int(env.get("BOOKSTORE_MARKET_MAX_AGE_DAYS", 30)),
+        ebay_client_id=env.get("BOOKSTORE_EBAY_CLIENT_ID") or None,
+        ebay_client_secret=env.get("BOOKSTORE_EBAY_CLIENT_SECRET") or None,
+        ebay_marketplace=env.get("BOOKSTORE_EBAY_MARKETPLACE") or "EBAY_US",
+        base_price_cents=_base_price(env.get("BOOKSTORE_BASE_PRICE")),
+    )
+    if not 0 < settings.review_floor <= settings.auto_accept <= 1:
+        raise ConfigError("need 0 < BOOKSTORE_REVIEW_FLOOR <= BOOKSTORE_AUTO_ACCEPT <= 1")
+    return settings
+
+
+@lru_cache(maxsize=1)
+def get() -> Settings:
+    """The process's settings, read once. Django's settings module reads them through this. Under
+    ``APP_ENV=test`` a checkout's ``.env`` is ignored: it configures a real shop."""
+    return load_settings(dotenv=None if os.environ.get("APP_ENV") == "test" else Path(".env"))
+
+
+def current() -> Settings:
+    """The settings Django is running with (``settings.SHOP``): what a test overrides with ``override_settings``."""
+    from django.conf import settings as django_settings
+
+    return django_settings.SHOP

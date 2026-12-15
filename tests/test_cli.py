@@ -1,78 +1,106 @@
-from typer.testing import CliRunner
+"""The catalog, stock and report commands (``bookstore search``, ``receive``, ``sell``, ``report`` ...): the same
+names, options and output as before, and a platform error is one line and exit status 1."""
 
-from bookstore.cli import app
+from __future__ import annotations
 
-from .conftest import LEGACY
+import json
 
-runner = CliRunner()
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
 
+from bookstore.catalog import services as catalog
+from bookstore.inventory import services as inventory
 
-def run(tmp_path, *args, input=None):
-    result = runner.invoke(app, ["--db", str(tmp_path / "shop.db"), "--offline", *args], input=input)
-    return result
-
-
-def test_version_and_help():
-    assert "1984 Bookstore" in runner.invoke(app, ["--version"]).output
-    assert "Commands" in runner.invoke(app, ["--help"]).output
+from .fixtures_search import *  # noqa: F403
 
 
-def test_catalog_stock_and_report_offline(tmp_path):
-    added = run(tmp_path, "add", "--title", "Jacob's Room", "-a", "Woolf, Virginia")
-    assert added.exit_code == 0, added.output
-    assert "[pending]" in added.output and "offline" in added.output   # matched when next online; a person may decide now
-    accepted = run(tmp_path, "review", "accept", "1", "--receive", "2")
-    assert "accepted -> book 1" in accepted.output, accepted.output
-    assert "Jacob's Room" in run(tmp_path, "search", "woolf").output
-    run(tmp_path, "price", "000001-01", "6.00")
-    sold = run(tmp_path, "sell", "000001-01")
-    assert "sold 000001-01" in sold.output and "$6.00" in sold.output
-    assert "1 sold" in run(tmp_path, "report", "summary").output
-    assert "copy.sold" in run(tmp_path, "history", "--book", "1").output
-    assert run(tmp_path, "sell", "000001-01").exit_code == 1       # already sold: a clean error, not a traceback
-    exported = run(tmp_path, "export", "copies")
-    assert exported.output.splitlines()[0].startswith("sku,") and "000001-02" in exported.output
+def run(capsys, *args: str) -> str:
+    capsys.readouterr()
+    call_command(*args)
+    return capsys.readouterr().out
 
 
-def test_scanner_reads_stdin(tmp_path):
-    result = run(tmp_path, "scan", "--receive", "1", input="9780141439809\n9780141439808\n")
-    assert "not an ISBN" in result.output
-    assert "scan 1 [pending] 9780141439808" in result.output       # offline: waits to be matched online
+def fails(capsys, *args: str) -> str:
+    capsys.readouterr()
+    with pytest.raises(CommandError) as raised:
+        call_command(*args)
+    assert raised.value.returncode == 1
+    return capsys.readouterr().err
 
 
-def test_legacy_import(tmp_path):
-    result = run(tmp_path, "import", "legacy", str(LEGACY / "verified_output.csv"))
-    assert "recorded 3508 new scan(s)" in result.output
-    again = run(tmp_path, "import", "legacy", str(LEGACY / "verified_output.csv"))
-    assert "0 new" in again.output and "3508 already known" in again.output
+def test_catalog_stock_and_report(capsys):
+    book = catalog.add_book(title="Jacob's Room", authors=["Woolf, Virginia"], subjects=["Fiction"])
+    sku1, sku2 = f"{book:06d}-01", f"{book:06d}-02"
+    assert run(capsys, "receive", str(book), "--qty", "2", "--price", "5", "--location", "Fiction") == f"received {sku1}, {sku2}\n"
+    assert "Jacob's Room" in run(capsys, "search", "woolf")
+    assert "6.00" in run(capsys, "price", sku1, "6.00")
+    sold = run(capsys, "sell", sku1)
+    assert f"sold {sku1}" in sold and "$6.00" in sold
+    assert "1 sold" in run(capsys, "report", "summary")
+    assert "copy.sold" in run(capsys, "history", "--book", str(book))
+    assert "is sold; cannot sell it" in fails(capsys, "sell", sku1)   # already sold: a clean error, not a traceback
+    assert fails(capsys, "price", sku2, "lots") == "error: price: not an amount: 'lots'\n"
+    exported = run(capsys, "export", "copies")
+    assert exported.splitlines()[0].startswith("sku,") and sku2 in exported
+    assert run(capsys, "return", sku1) == f"{sku1} is back in stock\n"
+    assert run(capsys, "move", sku1, "Front Table") == f"{sku1} -> Front Table\n"
+    assert run(capsys, "withdraw", sku2, "--reason", "water damage") == f"{sku2} withdrawn: water damage\n"
+    listed = run(capsys, "copies", "--status", "in_stock")
+    assert listed.splitlines()[0].split() == ["SKU", "TITLE", "STATUS", "CONDITION", "PRICE", "LOCATION"] and sku1 in listed and sku2 not in listed
+    assert json.loads(run(capsys, "copies", "--json"))[0]["sku"] == sku1
 
 
-def test_mirror_cards_and_enrich_commands(tmp_path):
-    import json
+def test_search_show_edit_and_tag(capsys, shop):
+    inventory.receive(shop["waves"], price_cents=800, location="Fiction/Modern")
+    listed = run(capsys, "search", "--group", "author")
+    assert listed.splitlines()[0].split()[:3] == ["AUTHOR", "ID", "TITLE"] and "3 book(s), by title" in listed
+    assert "closest spellings" in run(capsys, "search", "Virgina", "Wolf", "Waves")
+    as_json = json.loads(run(capsys, "search", "year:1930-1935", "--sort", "year", "--desc", "--json"))
+    assert [i["title"] for i in as_json["items"]] == ["Selected Essays", "The Waves"] and as_json["order"] == "desc"
+    shown = run(capsys, "show", str(shop["waves"]))
+    assert shown.startswith("The Waves\n") and "Virginia Woolf" in shown and "Fiction/Modern" in shown and "(unverified)" in shown
+    assert json.loads(run(capsys, "show", str(shop["waves"]), "--json"))["copies"][0]["price_cents"] == 800
+    assert fails(capsys, "show", "999999") == "error: no book 999999\n"
+    assert run(capsys, "edit", str(shop["waves"]), "--year", "1932", "--verified") == f"book {shop['waves']} updated: The Waves\n"
+    assert catalog.get_book(shop["waves"])["published_year"] == 1932 and catalog.get_book(shop["waves"])["verified"]
+    assert "nothing to change" in fails(capsys, "edit", str(shop["waves"]))
+    assert run(capsys, "tag", str(shop["waves"]), "Signed", "first edition") == f"book {shop['waves']}: first edition, signed\n"
+    assert run(capsys, "tag", str(shop["waves"]), "signed", "--remove") == f"book {shop['waves']}: first edition\n"
+    assert run(capsys, "reindex") == "indexed 3 books\n"
 
-    from .test_cards_enrich import AUSTEN, DRYDEN
-    from .test_mirror import PENGUIN_MP, write_dumps
 
-    dumps = write_dumps(tmp_path / "dumps")
-    built = runner.invoke(app, ["mirror", "build", str(dumps), "--out", str(tmp_path / "ol.sqlite"), "--jobs", "1"])
-    assert built.exit_code == 0 and "BOOKSTORE_OPENLIBRARY_MIRROR=" in built.output, built.output
-    env = {"BOOKSTORE_OPENLIBRARY_MIRROR": str(tmp_path / "ol.sqlite")}
+def test_organizing_and_duplicates(capsys, shop):
+    inventory.receive(shop["waves"])
+    inventory.receive(shop["eliot"])
+    plan = run(capsys, "shelve")
+    assert "Fiction" in plan and "run again with --apply" in plan
+    assert "moved 2 copies" in run(capsys, "shelve", "--apply")
+    assert run(capsys, "locations") == "Fiction  (1)\nHistory  (1)\n"
+    assert run(capsys, "collection", "create", "Bloomsbury", "--description", "The group") == "collection 'Bloomsbury' ready\n"
+    assert run(capsys, "collection", "add", "Bloomsbury", str(shop["waves"]), str(shop["eliot"])) == "Bloomsbury: 2 book(s)\n"
+    assert run(capsys, "collection", "remove", "bloomsbury", str(shop["eliot"])) == "Bloomsbury: 1 book(s)\n"
+    assert "The Waves" in run(capsys, "collection", "show", "Bloomsbury")
+    assert "Bloomsbury" in run(capsys, "collection", "show")
+    twin = catalog.add_book(title="Emma", authors=["Jane Austen"])
+    assert "1 group(s)" in run(capsys, "dupes")
+    assert run(capsys, "dupes", "--merge", str(shop["emma"]), str(twin)) == f"merged {twin} into {shop['emma']}: Emma\n"
+    assert run(capsys, "dupes") == "0 group(s)\n"
 
-    def go(*args):
-        result = runner.invoke(app, ["--db", str(tmp_path / "shop.db"), "--offline", *args], env=env)
-        assert result.exit_code == 0, result.output
-        return result.output
 
-    assert "2026-11-30" in go("mirror", "info")
-    assert "OL10W" in go("mirror", "search", "mansfield park", "--author", "Austen, Jane")
-    assert "Penguin Books" in go("mirror", "isbn", PENGUIN_MP)
+def test_reports(capsys, shop):
+    copies = inventory.receive(shop["emma"], quantity=2, price_cents=450, cost_cents=100, acquired_at="2025-01-01T00:00:00Z")
+    inventory.sell(copies[0]["sku"], sold_at="2026-11-02T10:00:00Z")
+    assert "catalog   3 books by 3 authors" in run(capsys, "report", "summary")
+    assert json.loads(run(capsys, "report", "summary", "--json"))["sales"]["units"] == 1
+    by = run(capsys, "report", "by", "subject")
+    assert by.splitlines()[0].split()[:2] == ["SUBJECT", "TITLES"] and "Fiction" in by
+    assert "breakdown by one of" in fails(capsys, "report", "by", "colour")
+    assert "2026-11" in run(capsys, "report", "sales") and "2026" in run(capsys, "report", "sales", "--period", "year")
+    assert "365+ days" in run(capsys, "report", "aging")
+    assert copies[1]["sku"] in run(capsys, "report", "aging", "--slow", "300")
 
-    cards = tmp_path / "cards" / "json"
-    cards.mkdir(parents=True)
-    for data in (AUSTEN, DRYDEN, {"page": 1500, "status": "blank", "card": None}):
-        (cards / f"page-{data['page']:04d}.json").write_text(json.dumps(data))
-    imported = go("import", "cards", str(tmp_path / "cards"), "--process")
-    assert "recorded 2 new scan(s)" in imported and "1 blank page(s) skipped" in imported and "2 accepted" in imported
-    assert "2 with a probable edition, 2 of them with its ISBN" in go("enrich", "--cards-only")
-    shown = go("show", "1")
-    assert "card p.2379" in shown and "probable" in shown and "9780140430165" in shown
+
+def test_init_says_what_to_do_next(capsys):
+    said = run(capsys, "init")
+    assert "is up to date" in said and "bookstore staff add" in said and "bookstore serve" in said

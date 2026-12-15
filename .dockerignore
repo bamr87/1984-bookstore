@@ -1,8 +1,15 @@
 .venv
 .git
 **/__pycache__
+**/*.pyc
 *.db*
 .env
+.env.*
+media
+staticfiles
 legacy
 tests
 docs
+tools
+book-inventory-digitized
+*.egg-info

@@ -3,10 +3,10 @@ latest, so later records of a work and later editions are not the shop's copy.""
 
 from __future__ import annotations
 
+from bookstore.core.records import Candidate, Observation, card_published_by
 from bookstore.enrich.editions import CardEvidence, score_edition
 from bookstore.enrich.matcher import score
 from bookstore.enrich.mirror import Edition
-from bookstore.models import Candidate, Observation, card_published_by
 from bookstore.scan.cards import observation
 
 

@@ -1,33 +1,29 @@
 """Text from inside the books: ocrmd's exports and destination contract, chapters, the copyright page as
-edition evidence, search inside the books, page embeddings and Ask, the MCP tools and the CLI.
+edition evidence, search inside the books, page embeddings and Ask, the MCP tools and the commands.
 
 The fixture is an ocrmd export of a copy of Mansfield Park: a title page, a copyright page printing the
 Oxford edition's ISBN, a contents page, two chapters (one page with an unresolved disagreement), and an
 illegible page."""
 
+# ruff: noqa: F811 - the fixtures imported from fixtures_market are named again by the tests that use them
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import replace
 
-import httpx
 import pytest
-from fastapi.testclient import TestClient
-from typer.testing import CliRunner
 
-from bookstore import ai, booktext, catalog
-from bookstore import isbn as isbnlib
-from bookstore.api import create_app
-from bookstore.cli import app as cli_app
-from bookstore.db import connect
-from bookstore.enrich import editions
-from bookstore.enrich.mirror import Mirror, build
-from bookstore.mcp_server import Tools
+from bookstore.catalog import services as catalog
+from bookstore.core import isbn as isbnlib
+from bookstore.core.models import AuditEvent
+from bookstore.library import ai
+from bookstore.library import services as booktext
+from bookstore.library.models import BookChapter, BookPage, BookText, PageEmbedding
+from bookstore.mcp.tools import Tools
 
-from .test_ai_mcp_graph import FakeOllama
-from .test_mirror import OXFORD_MP, write_dumps
+from .fixtures_market import ai_on, edition, fake_ollama, ollama, run  # noqa: F401
 
+OXFORD_MP = "019250015" + isbnlib.isbn10_check_digit("019250015")    # the Oxford edition of the test mirror (tests/fixtures_intake.py)
 OXFORD_13 = isbnlib.to_isbn13(OXFORD_MP)
 OXFORD_PRINTED = f"0-19-{OXFORD_MP[3:9]}-{OXFORD_MP[9]}"
 
@@ -83,16 +79,9 @@ def ocrmd_jsonl(slug: str = "mansfield") -> str:
     return "\n".join(lines) + "\n"
 
 
-@pytest.fixture(scope="module")
-def mirror_file(tmp_path_factory):
-    root = tmp_path_factory.mktemp("ol")
-    build(write_dumps(root / "dumps"), root / "ol.sqlite", jobs=1, progress=lambda _: None)
-    return root / "ol.sqlite"
-
-
-@pytest.fixture()
-def book(conn) -> int:
-    return catalog.add_book(conn, title="Mansfield Park", authors=["Jane Austen"], work_key="openlibrary:/works/OL10W")
+@pytest.fixture
+def book() -> int:
+    return catalog.add_book(title="Mansfield Park", authors=["Jane Austen"], work_key="openlibrary:/works/OL10W")
 
 
 def test_both_exports_read_the_same_and_chapters_carry_forward():
@@ -114,6 +103,10 @@ def test_both_exports_read_the_same_and_chapters_carry_forward():
         booktext.from_json({"pages": []})
     with pytest.raises(booktext.BookTextError, match="one document"):
         booktext.from_jsonl([ocrmd_jsonl("a").splitlines()[0], ocrmd_jsonl("b").splitlines()[0]])
+    with pytest.raises(booktext.BookTextError, match="sequence number out of range"):
+        booktext.page_record(2**40, page_id=None, label=None, status=None, context=None, agreement=None, kind=None, markdown="x")
+    assert booktext.page_record(1, page_id=None, label=None, status=None, context=None, agreement=None, kind=None,
+                                markdown="nul\x00 inside")["text"] == "nul inside"     # Postgres text holds no NUL
 
 
 def test_copyright_facts_count_only_digits_both_readings_agreed_on():
@@ -132,100 +125,156 @@ def test_copyright_facts_count_only_digits_both_readings_agreed_on():
     assert facts["isbns"] == [] and facts["unchecked_isbns"][0]["isbn13"] == OXFORD_13      # shown, never used as evidence
 
 
-def test_attach_search_read_reimport_merge_and_delete(conn, book):
-    result = booktext.attach(conn, book, booktext.from_json(ocrmd_json()))
+def test_attach_search_read_reimport_merge_and_delete(book):
+    result = booktext.attach(book, booktext.from_json(ocrmd_json()))
     assert result == {"book_id": book, "text_id": result["text_id"], "document": "mansfield", "pages": 7, "chapters": 2,
                       "printed_isbns": [OXFORD_13]}
-    inside = booktext.contents(conn, book)
+    inside = booktext.contents(book)
     doc = inside["documents"][0]
     assert doc["statuses"] == {"verified": 5, "flagged": 1, "illegible": 1} and len(doc["chapters"]) == 3
-    assert doc["facts"]["isbns"][0]["isbn13"] == OXFORD_13
+    assert doc["facts"]["isbns"][0]["isbn13"] == OXFORD_13 and doc["title"] == "Mansfield Park"
+    assert booktext.evidence(book) == ({OXFORD_13}, BookPage.objects.get(sequence=2).body)   # what edition ranking reads
 
-    hits = booktext.search_inside(conn, "huntingdon captivate")
+    hits = booktext.search_inside("huntingdon captivate")
     assert hits["total"] == 1 and hits["items"][0]["sequence"] == 4 and hits["items"][0]["chapter"] == "Chapter I"
     assert f"{booktext.SNIPPET_OPEN}Huntingdon{booktext.SNIPPET_CLOSE}" in hits["items"][0]["snippet"]
-    assert booktext.search_inside(conn, "Price", book_id=book)["items"][0]["sequence"] == 5   # found by the model's reading
-    assert booktext.search_inside(conn, "ocrmd")["total"] == 0                                # ocrmd's marks are not text
-    assert booktext.search_inside(conn, "theatricals Huntingdon", any_word=True)["total"] == 2
+    assert hits["items"][0]["book_id"] == book and hits["items"][0]["title"] == "Mansfield Park"
+    assert booktext.search_inside("Price", book_id=book)["items"][0]["sequence"] == 5    # found by the model's reading
+    assert booktext.search_inside("ocrmd")["total"] == 0                                 # ocrmd's marks are not text
+    assert booktext.search_inside("theatricals Huntingdon", any_word=True)["total"] == 2
+    assert booktext.search_inside("captivated")["total"] == 1                            # by the word's stem
+    assert booktext.search_inside('"seven thousand pounds"')["total"] == 1               # a phrase
+    assert booktext.search_inside("Northampton -Norris")["items"][0]["sequence"] == 4    # and a word left out
+    assert booktext.search_inside("the and")["total"] == 0 and booktext.search_inside("  ")["total"] == 0
+    first = booktext.search_inside("Northampton", limit=1)
+    assert first["total"] == 2 and first["next_cursor"] == "1"
+    assert len(booktext.search_inside("Northampton", limit=1, offset=1)["items"]) == 1
 
-    run = booktext.read_pages(conn, book, chapter=1)
+    run = booktext.read_pages(book, chapter=1)
     assert [p["sequence"] for p in run["items"]] == [4, 5] and run["more_from"] is None
-    assert booktext.read_pages(conn, book, start=1, limit=2)["more_from"] == 3
+    assert "Northampton" in run["items"][0]["text"]
+    assert booktext.read_pages(book, start=1, limit=2)["more_from"] == 3
+    with pytest.raises(booktext.BookTextError, match="no chapter 9"):
+        booktext.read_pages(book, chapter=9)
 
-    booktext.attach(conn, book, booktext.from_json(ocrmd_json()))                            # again: replaced, not doubled
-    assert conn.execute("SELECT COUNT(*) FROM book_pages").fetchone()[0] == 7
-    assert booktext.search_inside(conn, "huntingdon")["total"] == 1
-    events = [r["kind"] for r in conn.execute("SELECT kind FROM events WHERE book_id = ?", (book,))]
-    assert events.count("book.text_imported") == 2
+    booktext.attach(book, booktext.from_json(ocrmd_json()))                            # again: replaced, not doubled
+    assert BookPage.objects.count() == 7 and BookChapter.objects.count() == 3
+    assert booktext.search_inside("huntingdon")["total"] == 1
+    kinds = list(AuditEvent.objects.filter(book_id=book).values_list("kind", flat=True))
+    assert kinds.count("book.text_imported") == 2
 
-    other = catalog.add_book(conn, title="Mansfield Park", authors=["Austen, Jane"])
-    catalog.merge_books(conn, other, book)                                                   # the text moves with the book
-    assert booktext.contents(conn, other)["pages"] == 7
-    catalog.delete_book(conn, other)                                                         # and goes with it
-    assert conn.execute("SELECT COUNT(*) FROM book_pages").fetchone()[0] == 0
-    assert booktext.search_inside(conn, "huntingdon")["total"] == 0
+    other = catalog.add_book(title="Mansfield Park", authors=["Austen, Jane"])
+    catalog.merge_books(other, book)                                                   # the text moves with the book
+    assert booktext.contents(other)["pages"] == 7
+    catalog.delete_book(other)                                                         # and goes with it
+    assert BookPage.objects.count() == 0
+    assert booktext.search_inside("huntingdon")["total"] == 0
 
 
-def test_resolve_book_by_isbn_by_title_or_asks(conn, book):
+def test_a_document_moves_to_the_book_it_is_attached_to(book):
+    other = catalog.add_book(title="Mansfield Park (another copy)", authors=["Jane Austen"])
+    booktext.attach(book, booktext.from_json(ocrmd_json()))
+    booktext.attach(other, booktext.from_json(ocrmd_json()))
+    assert BookText.objects.get().book_id == other
+    assert AuditEvent.objects.filter(kind="book.text_imported", book_id=other).get().detail["moved_from"] == book
+    booktext.detach(other, "mansfield")
+    assert BookText.objects.count() == 0 and AuditEvent.objects.filter(kind="book.text_removed", book_id=other).exists()
+    with pytest.raises(booktext.BookTextError, match="has no text from 'mansfield'"):
+        booktext.detach(other, "mansfield")
+    with pytest.raises(booktext.BookTextError, match="no book 999999"):
+        booktext.attach(999999, booktext.from_json(ocrmd_json()))
+
+
+def test_resolve_book_by_isbn_by_title_or_asks(book):
     doc = booktext.from_json(ocrmd_json())
-    assert booktext.resolve_book(conn, doc) == book                       # title and author leave no doubt
-    with_isbn = catalog.add_book(conn, title="Emma", authors=["Jane Austen"], isbn="9780141439587")
-    assert booktext.resolve_book(conn, booktext.from_json(ocrmd_json("emma", isbn="0141439580", title="Emma"))) == with_isbn
-    catalog.add_book(conn, title="Mansfield Park", authors=["Jane Austen"])                # now two copies of the title
+    assert booktext.resolve_book(doc) == book                       # title and author leave no doubt
+    with_isbn = catalog.add_book(title="Emma", authors=["Jane Austen"], isbn="9780141439587")
+    assert booktext.resolve_book(booktext.from_json(ocrmd_json("emma", isbn="0141439580", title="Emma"))) == with_isbn
+    catalog.add_book(title="Mansfield Park", authors=["Jane Austen"])                # now two copies of the title
     with pytest.raises(booktext.BookTextError) as err:
-        booktext.resolve_book(conn, booktext.from_json(ocrmd_json("another")))
+        booktext.resolve_book(booktext.from_json(ocrmd_json("another")))
     assert len(err.value.candidates) == 2
-    booktext.attach(conn, book, doc)
-    assert booktext.resolve_book(conn, doc) == book                       # an earlier import of the document decides
+    booktext.attach(book, doc)
+    assert booktext.resolve_book(doc) == book                       # an earlier import of the document decides
     with pytest.raises(booktext.BookTextError, match="not a valid ISBN"):
-        booktext.resolve_book(conn, doc, isbn="12345")
+        booktext.resolve_book(doc, isbn="12345")
+    edition(book, OXFORD_13, probable=True)
+    assert booktext.resolve_book(booktext.from_json(ocrmd_json("oxford", isbn=OXFORD_MP))) == book   # a probable edition's ISBN
+    with pytest.raises(booktext.BookTextError, match="no book 999999"):
+        booktext.resolve_book(doc, book_id=999999)
 
 
-def test_a_printed_isbn_makes_the_edition_probable_but_never_the_books_isbn(conn, book, mirror_file):
-    mirror = Mirror(mirror_file)
+@pytest.fixture
+def mirror_file(tmp_path_factory):
+    """The test mirror (the enrich port's), built from its tiny dumps."""
+    from bookstore.enrich import mirror
+    from tests import fixtures_intake as dumps
+    root = tmp_path_factory.mktemp("ol")
+    mirror.build(dumps.write_dumps(root / "dumps"), root / "ol.sqlite", jobs=1, progress=lambda _: None)
+    return root / "ol.sqlite"
+
+
+def test_a_printed_isbn_makes_the_edition_probable_but_never_the_books_isbn(book, mirror_file):
+    from bookstore.enrich import editions, mirror
+
+    ol = mirror.Mirror(mirror_file)
     try:
-        assert editions.enrich_book(conn, mirror, book).get("editions") is None            # no card, no pages: nothing to rank on
-        booktext.attach(conn, book, booktext.from_json(ocrmd_json()))
-        changed = editions.enrich_book(conn, mirror, book)
+        assert editions.enrich_book(ol, book).get("editions") is None                # no card, no pages: nothing to rank on
+        booktext.attach(book, booktext.from_json(ocrmd_json()))
+        changed = editions.enrich_book(ol, book)
     finally:
-        mirror.close()
+        ol.close()
     assert changed["probable_edition"] == "openlibrary:/books/OL101M" and changed["probable_isbn"] == OXFORD_13
-    top = editions.editions_of(conn, book)[0]
+    top = editions.editions_of(book)[0]
     assert top["probable"] and f"ISBN {OXFORD_13} is printed in the copy" in top["evidence"]
     assert any("named on the copy's copyright page" in e for e in top["evidence"])
-    assert catalog.get_book(conn, book)["isbn13"] is None                                  # a person confirms it
+    assert catalog.get_book(book)["isbn13"] is None                                  # a person confirms it
 
 
 def test_publisher_printed_reads_the_house_not_house_words():
+    from bookstore.enrich import editions
+
     assert editions.publisher_printed(COPYRIGHT, ["Oxford University Press"]) == 1.0
     assert editions.publisher_printed(COPYRIGHT, ["Penguin Books"]) == 0.0
     assert editions.publisher_printed("Published by Penguin Books Ltd", ["Penguin Classics"]) >= 0.85
 
 
-@pytest.fixture()
-def client(conn, settings, book, mirror_file, make_lookup):
-    lookup = make_lookup(openlibrary_mirror=mirror_file)
-    with TestClient(create_app(replace(settings, openlibrary_mirror=mirror_file), conn=conn, lookup=lookup)) as c:
-        yield c
+def upload(api, book_id: int, name: str, content: bytes):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    return api.post(f"/api/v1/books/{book_id}/text", {"export": SimpleUploadedFile(name, content, content_type="application/json")},
+                    format="multipart")
 
 
-def test_api_import_contents_pages_and_search_inside(client, book):
-    upload = client.post(f"/api/v1/books/{book}/text",
-                         files={"export": ("mansfield.jsonl", ocrmd_jsonl().encode(), "application/json")})
-    assert upload.status_code == 201, upload.text
-    body = upload.json()
-    assert body["book_id"] == str(book) and body["pages"] == 7 and body["probable_isbn"] == OXFORD_13
-    text = client.get(f"/api/v1/books/{book}/text").json()
+def test_api_import_contents_pages_and_search_inside(api, book, monkeypatch):
+    sent = upload(api, book, "mansfield.jsonl", ocrmd_jsonl().encode())
+    assert sent.status_code == 201, sent.content
+    body = sent.json()
+    assert body["book_id"] == str(book) and body["pages"] == 7 and body["text_id"].isdigit()
+    assert body["probable_isbn"] is None                                             # no mirror: the editions are not ranked again
+    text = api.get(f"/api/v1/books/{book}/text").json()
     assert text["documents"][0]["text_id"].isdigit() and text["documents"][0]["chapters"][1]["title"] == "Chapter I"
-    pages = client.get(f"/api/v1/books/{book}/pages", params={"chapter": 2}).json()
+    assert text["documents"][0]["imported_at"].endswith("Z")
+    pages = api.get(f"/api/v1/books/{book}/pages", {"chapter": 2}).json()
     assert [p["sequence"] for p in pages["items"]] == [6, 7]
-    found = client.get("/api/v1/search/inside", params={"q": "seven thousand"}).json()
-    assert found["total"] == 1 and found["items"][0]["book_id"] == str(book)
-    assert client.get("/api/v1/search/inside", params={"q": "seven", "book": "999"}).status_code == 404
-    bad = client.post(f"/api/v1/books/{book}/text", files={"export": ("x.json", b'{"nope": 1}', "application/json")})
+    assert api.get(f"/api/v1/books/{book}/pages", {"chapter": 9}).status_code == 404
+    assert api.get(f"/api/v1/books/{book}/pages", {"limit": 21}).status_code == 422
+    found = api.get("/api/v1/search/inside", {"q": "seven thousand"}).json()
+    assert found["total"] == 1 and found["items"][0]["book_id"] == str(book) and found["items"][0]["page_row_id"].isdigit()
+    assert api.get("/api/v1/search/inside", {"q": "seven", "book": "999999"}).status_code == 404
+    assert api.get("/api/v1/search/inside", {"q": "seven", "mode": "guess"}).status_code == 422
+    bad = upload(api, book, "x.json", b'{"nope": 1}')
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "text.invalid"
-    assert client.delete(f"/api/v1/books/{book}/text/mansfield").status_code == 204
-    assert client.get(f"/api/v1/books/{book}/text").json()["documents"] == []
+    assert upload(api, book, "x.json", b"\xff\xfe").json()["error"]["message"] == "the export is not UTF-8 text"
+    assert api.post(f"/api/v1/books/{book}/text", {}, format="multipart").status_code == 422
+    from bookstore.library import api as library_api
+
+    monkeypatch.setattr(library_api, "MAX_EXPORT_BYTES", 100)
+    too_big = upload(api, book, "mansfield.jsonl", ocrmd_jsonl().encode())
+    assert too_big.status_code == 413 and too_big.json()["error"]["code"] == "text.too_large"
+    assert api.delete(f"/api/v1/books/{book}/text/mansfield").status_code == 204
+    assert api.get(f"/api/v1/books/{book}/text").json()["documents"] == []
+    assert api.delete(f"/api/v1/books/{book}/text/mansfield").status_code == 404
 
 
 def envelope(seq: int, text: str, *, status: str = "verified", slug: str = "mansfield-phone", options: dict | None = None,
@@ -236,100 +285,115 @@ def envelope(seq: int, text: str, *, status: str = "verified", slug: str = "mans
             "document": {"slug": slug, "title": title, "author": ["Jane Austen"], "isbn": None, "tags": []}}
 
 
-def test_ocrmd_destination_files_pages_under_a_book(client, conn, book):
-    desc = client.get("/api/v1/integrations/ocrmd").json()
+def test_ocrmd_destination_files_pages_under_a_book(api, book):
+    desc = api.get("/api/v1/integrations/ocrmd").json()
     assert desc["ocrmd_sink"] == 1 and desc["accepts"] == ["page"] and {o["key"] for o in desc["options"]} == {"book", "isbn"}
 
-    sent = client.post("/api/v1/integrations/ocrmd", json=envelope(2, COPYRIGHT, options={"book": book}))
-    assert sent.status_code == 200, sent.text
+    sent = api.post("/api/v1/integrations/ocrmd", envelope(2, COPYRIGHT, options={"book": book}), format="json")
+    assert sent.status_code == 200, sent.content
     reply = sent.json()
     assert reply["items"][0]["status"] == "added" and "copyright page" in reply["items"][0]["detail"]
-    assert OXFORD_13 in reply["items"][0]["detail"] and reply["warnings"] == []
-    assert client.post("/api/v1/integrations/ocrmd", json=envelope(2, COPYRIGHT)).json()["items"][0]["status"] == "unchanged"
-    assert catalog.get_book(conn, book)["isbn13"] is None
-    assert editions.editions_of(conn, book)[0]["isbn13"] == OXFORD_13                   # re-ranked on the copyright page
+    assert OXFORD_13 in reply["items"][0]["detail"] and reply["warnings"] == [] and reply["book_id"] == str(book)
+    assert reply["summary"] == f"page 2 (p. iv) added under book {book}: Mansfield Park"
+    assert api.post("/api/v1/integrations/ocrmd", envelope(2, COPYRIGHT), format="json").json()["items"][0]["status"] == "unchanged"
+    assert catalog.get_book(book)["isbn13"] is None
+    assert BookText.objects.get().meta["tags"] == []                                  # the catalogue entry is kept whole
+    assert AuditEvent.objects.filter(kind="book.text_page_received", book_id=book).get().detail["role"] == "copyright"
 
-    unverified = client.post("/api/v1/integrations/ocrmd", json=envelope(3, "CONTENTS", status="unverified")).json()
+    unverified = api.post("/api/v1/integrations/ocrmd", envelope(3, "CONTENTS", status="unverified"), format="json").json()
     assert unverified["items"][0]["status"] == "added" and "unverified" in unverified["warnings"][0]
-    nobody = client.post("/api/v1/integrations/ocrmd", json=envelope(1, "text", slug="loose-page", title=None))
+    better = api.post("/api/v1/integrations/ocrmd", envelope(3, "CONTENTS\n\nVolume I", status="verified"), format="json").json()
+    assert better["items"][0]["status"] == "updated" and BookPage.objects.get(sequence=3).body == "CONTENTS\n\nVolume I"
+    nobody = api.post("/api/v1/integrations/ocrmd", envelope(1, "text", slug="loose-page", title=None), format="json")
     assert nobody.status_code == 422 and "say which book" in nobody.json()["error"]["message"]
-    region = client.post("/api/v1/integrations/ocrmd", json=envelope(1, "text", kind="region", options={"book": book}))
+    region = api.post("/api/v1/integrations/ocrmd", envelope(1, "text", kind="region", options={"book": book}), format="json")
     assert region.status_code == 422
+    wrong = api.post("/api/v1/integrations/ocrmd", {**envelope(1, "text"), "ocrmd": 2}, format="json")
+    assert wrong.status_code == 422 and wrong.json()["error"]["details"][0]["field"] == "ocrmd"
+    shapeless = api.post("/api/v1/integrations/ocrmd", {**envelope(1, "text"), "document": {"slug": "x", "author": {"a": 1}}}, format="json")
+    assert shapeless.status_code == 422 and shapeless.json()["error"]["details"][0]["field"] == "document.author"
 
 
-def test_page_embeddings_search_by_meaning_and_ask_with_passages(conn, settings, book):
-    booktext.attach(conn, book, booktext.from_json(ocrmd_json()))
-    fake = FakeOllama()
-    ollama = ai.Ollama(replace(settings, ollama_url="http://ollama.test"),
-                       client=httpx.Client(transport=httpx.MockTransport(fake.handler), base_url="http://ollama.test"))
-    done = ai.embed_pages(conn, ollama)
+def test_the_text_api_is_staff_only(anon, book):
+    assert anon.get(f"/api/v1/books/{book}/text").status_code == 401
+    assert anon.post("/api/v1/integrations/ocrmd", envelope(2, COPYRIGHT), format="json").status_code == 401
+
+
+def test_a_copyright_page_ranks_the_editions_again(api, book, mirror_file, settings):
+    from bookstore.enrich.editions import editions_of
+
+    settings.SHOP = settings.SHOP.override(openlibrary_mirror=mirror_file)
+    sent = upload(api, book, "mansfield.jsonl", ocrmd_jsonl().encode())
+    assert sent.json()["probable_isbn"] == OXFORD_13
+    booktext.detach(book, "mansfield")
+    api.post("/api/v1/integrations/ocrmd", envelope(2, COPYRIGHT, options={"book": book}), format="json")
+    assert editions_of(book)[0]["isbn13"] == OXFORD_13                     # re-ranked on the copyright page
+
+
+def test_page_embeddings_search_by_meaning_and_ask_with_passages(book, ollama, fake_ollama):
+    booktext.attach(book, booktext.from_json(ocrmd_json()))
+    done = ai.embed_pages(ollama)
     assert done == {"embedded": 6, "pages": 7}                                        # the illegible page is not embedded
-    assert ai.embed_pages(conn, ollama)["embedded"] == 0                              # unchanged pages are not embedded again
-    near = ai.semantic_inside(conn, ollama, "captivate Bertram Huntingdon thousand pounds", limit=3)
+    assert ai.embed_pages(ollama)["embedded"] == 0                                    # unchanged pages are not embedded again
+    assert PageEmbedding.objects.filter(dims=64, model="nomic-embed-text").count() == 6
+    near = ai.semantic_inside(ollama, "captivate Bertram Huntingdon thousand pounds", limit=3)
     assert near[0]["sequence"] == 4 and near[0]["book_id"] == book and "Huntingdon" in near[0]["excerpt"]
-    assert ai.semantic_inside(conn, ollama, "theatricals", book_id=book + 1) == []
-    answer = ai.ask(conn, ollama, "Who captivated Sir Thomas Bertram?")
+    assert near[0]["score"] > near[-1]["score"]
+    assert ai.semantic_inside(ollama, "theatricals", book_id=book + 1) == []
+    answer = ai.ask(ollama, "Who captivated Sir Thomas Bertram?")
     assert [b["id"] for b in answer["books"]] == [book]
     assert answer["passages"] and answer["passages"][0]["book_id"] == book
-    assert "from its pages (p. 1, Chapter I)" in fake_context(fake, ollama, conn)
+    assert "from its pages (p. 1, Chapter I)" in fake_ollama.prompts[-1]
 
 
-def fake_context(fake: FakeOllama, ollama: ai.Ollama, conn) -> str:
-    """The prompt Ask sends, captured by asking again through a recording transport."""
-    seen: list[str] = []
-
-    def record(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/api/chat":
-            seen.append(json.loads(request.content)["messages"][1]["content"])
-        return fake.handler(request)
-
-    ollama.client = httpx.Client(transport=httpx.MockTransport(record), base_url="http://ollama.test")
-    ai.ask(conn, ollama, "Who captivated Sir Thomas Bertram?")
-    return seen[0]
-
-
-def test_mcp_tools_reach_inside_the_books(tmp_path, book, conn):
-    path = tmp_path / "shop.db"
-    shop = connect(path)
-    shop_book = catalog.add_book(shop, title="Mansfield Park", authors=["Jane Austen"])
-    booktext.attach(shop, shop_book, booktext.from_json(ocrmd_json()))
-    shop.close()
-    from bookstore.config import Settings
-
-    tools = Tools(Settings(db_path=path))
+def test_mcp_tools_reach_inside_the_books(shop_settings, book):
+    booktext.attach(book, booktext.from_json(ocrmd_json()))
+    tools = Tools(shop_settings)
     hits = tools.search_inside_books("Northampton")
     assert {h["sequence"] for h in hits} == {4, 5} and all("«Northampton»" in h["snippet"] for h in hits)
-    contents = tools.book_contents(shop_book)
+    contents = tools.book_contents(book)
     assert contents["documents"][0]["facts"]["isbns"][0]["isbn13"] == OXFORD_13
-    assert len(tools.read_book_pages(shop_book, start=1, end=99)["items"]) == 7
+    assert len(tools.read_book_pages(book, start=1, end=99)["items"]) == 7
     with pytest.raises(ValueError, match="no book"):
-        tools.book_contents(999)
+        tools.book_contents(999999)
+    with pytest.raises(ValueError, match="words or meaning"):
+        tools.search_inside_books("Northampton", mode="guess")
     assert "Scanned inside: 7 pages of 1 books" in tools.about()
 
 
-def test_cli_text_import_show_read_and_search(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    runner = CliRunner()
-    db = str(tmp_path / "shop.db")
-    shop = connect(db)
-    book_id = catalog.add_book(shop, title="Mansfield Park", authors=["Jane Austen"])
-    shop.close()
+def test_cli_text_import_show_read_search_and_remove(run, book, tmp_path, settings):
     root = tmp_path / "ocrmd"
     (root / "export" / "mansfield").mkdir(parents=True)
-    (root / "export" / "mansfield" / "mansfield.json").write_text(json.dumps(ocrmd_json()))
+    export = root / "export" / "mansfield" / "mansfield.json"
+    export.write_text(json.dumps(ocrmd_json()))
 
-    def run(*args, env=None):
-        return runner.invoke(cli_app, ["--db", db, "--offline", *args], env=env)
+    code, out = run("text", "import", "--doc", "mansfield")
+    assert code == 1 and "BOOKSTORE_OCRMD_ROOT" in out
+    settings.SHOP = settings.SHOP.override(ocrmd_root=root)
+    code, imported = run("text", "import", "--doc", "mansfield")
+    assert code == 0, imported
+    assert f"attached 7 page(s) of 'mansfield' to book {book}" in imported and OXFORD_13 in imported
+    code, shown = run("text", "show", str(book))
+    assert "Chapter I" in shown and "70-123456" in shown and "2 flagged" not in shown
+    assert re.search(r"1 flagged", shown)
+    assert '"document": "mansfield"' in run("text", "show", str(book), "--json")[1]
+    assert "Northampton" in run("text", "read", str(book), "--chapter", "1")[1]
+    assert "[Huntingdon]" in run("text", "search", "huntingdon")[1]
+    assert "nothing inside the books matches" in run("text", "search", "zeppelin")[1]
+    code, refused = run("text", "import", str(export), "--isbn", "123")
+    assert code == 1 and "not a valid ISBN" in refused
+    code, removed = run("text", "remove", str(book), "mansfield")
+    assert code == 0 and "removed 'mansfield'" in removed
+    assert run("text", "remove", str(book), "mansfield")[0] == 1
 
-    assert "BOOKSTORE_OCRMD_ROOT" in run("text", "import", "--doc", "mansfield").output
-    imported = run("text", "import", "--doc", "mansfield", env={"BOOKSTORE_OCRMD_ROOT": str(root)})
-    assert imported.exit_code == 0, imported.output
-    assert f"attached 7 page(s) of 'mansfield' to book {book_id}" in imported.output and OXFORD_13 in imported.output
-    shown = run("text", "show", str(book_id))
-    assert "Chapter I" in shown.output and "70-123456" in shown.output and "2 flagged" not in shown.output
-    assert re.search(r"1 flagged", shown.output)
-    assert "Northampton" in run("text", "read", str(book_id), "--chapter", "1").output
-    assert "[Huntingdon]" in run("text", "search", "huntingdon").output
-    assert "inside: 7 page(s)" in run("show", str(book_id)).output
-    refused = run("text", "import", str(root / "export" / "mansfield" / "mansfield.json"), "--isbn", "123")
-    assert refused.exit_code == 1 and "not a valid ISBN" in refused.output
+
+def test_cli_show_lists_the_text_inside(run, book):
+    booktext.attach(book, booktext.from_json(ocrmd_json()))
+    assert "inside: 7 page(s)" in run("show", str(book))[1]
+
+
+def test_cli_text_search_by_meaning(run, book, ai_on):
+    booktext.attach(book, booktext.from_json(ocrmd_json()))
+    ai.embed_pages(ai_on)
+    code, out = run("text", "search", "captivate", "Bertram", "--meaning", "--limit", "1")
+    assert code == 0 and "page 4" in out

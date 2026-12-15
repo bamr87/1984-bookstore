@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from bookstore import transfer
+from bookstore.intake import transfer
 from bookstore.scan.card import parse_card, repair_title
 from bookstore.scan.docai import iter_folder, parse_document
 
@@ -72,16 +72,56 @@ def test_csv_import_maps_columns(tmp_path: Path):
     assert isinstance(rows[2][1], ValueError)
 
 
-def test_barcode_photo_round_trip(tmp_path: Path):
+def test_csv_bindings_are_the_catalogs_and_odd_ones_kept_as_notes(tmp_path: Path):
+    """The catalog's binding is one of its own words: a spreadsheet's "paper" or "Trade Paperback" is read as one,
+    and anything else stays in the scan's notes, as written."""
+    path = tmp_path / "stock.csv"
+    path.write_text("Title,Binding,Qty,Price\nEmma,paper,,\nMiddlemarch,Trade Paperback,,\nNostromo,leather with gilt edges,,\nBad,,lots,\nWorse,,,3.4.5\n")
+    rows = [o for _, o in transfer.rows_to_observations(transfer.read_csv(path), source="csv", ref_prefix="stock.csv")]
+    assert [o.binding for o in rows[:3]] == ["paperback", "trade_paperback", None]
+    assert rows[2].notes == ["binding leather with gilt edges"]
+    assert all(isinstance(o, ValueError) for o in rows[3:])
+    with pytest.raises(ValueError, match="unknown fields: titel"):
+        list(transfer.rows_to_observations(iter([]), source="csv", ref_prefix="x", mapping={"Name": "titel"}))
+
+
+def _barcode(tmp_path: Path, scale: int = 3) -> Path:
     zxingcpp = pytest.importorskip("zxingcpp")
     from PIL import Image, ImageOps
 
-    from bookstore.scan.barcode import read_isbns
-
-    symbol = zxingcpp.create_barcode("9780141439808", zxingcpp.BarcodeFormat.EAN13).to_image(scale=3)
+    symbol = zxingcpp.create_barcode("9780141439808", zxingcpp.BarcodeFormat.EAN13).to_image(scale=scale)
     view = memoryview(symbol)
     image = ImageOps.expand(Image.frombytes("L", (view.shape[1], view.shape[0]), bytes(view)), border=40, fill=255)
     path = tmp_path / "back-cover.png"
     image.save(path)
+    return path
+
+
+def test_barcode_photo_round_trip(tmp_path: Path):
+    from bookstore.scan.barcode import image_format, read_isbns
+
+    path = _barcode(tmp_path)
     assert read_isbns(path) == ["9780141439808"]
     assert read_isbns(path.read_bytes()) == ["9780141439808"]
+    assert image_format(path.read_bytes()) == "PNG"
+
+
+def test_a_photo_is_checked_before_it_is_read(tmp_path: Path, monkeypatch):
+    from bookstore.scan import barcode
+
+    path = _barcode(tmp_path)
+    monkeypatch.setattr(barcode, "MAX_PIXELS", 100)
+    with pytest.raises(ValueError, match="megapixels"):
+        barcode.read_isbns(path.read_bytes())
+    with pytest.raises(ValueError, match="larger than 15 MB"):
+        barcode.read_isbns(b"0" * (barcode.MAX_IMAGE_BYTES + 1))
+
+
+def test_a_copys_condition_is_checked_where_it_is_typed(tmp_path: Path):
+    assert transfer.condition("Very Good") == "very_good" and transfer.condition(" ") is None
+    with pytest.raises(ValueError, match="condition must be one of"):
+        transfer.condition("mint")
+    path = tmp_path / "stock.csv"
+    path.write_text("Title,Condition\nEmma,Fine\nMiddlemarch,mint\n")
+    rows = [o for _, o in transfer.rows_to_observations(transfer.read_csv(path), source="csv", ref_prefix="stock.csv")]
+    assert rows[0].condition == "fine" and isinstance(rows[1], ValueError)

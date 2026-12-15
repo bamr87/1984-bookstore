@@ -3,92 +3,21 @@ directly and through ``Lookup`` (which must not touch the network while it has a
 
 from __future__ import annotations
 
-import gzip
-import json
 from pathlib import Path
 
 import pytest
 
-from bookstore import isbn as isbnlib
+from bookstore.core import isbn as isbnlib
+from bookstore.core.errors import Unavailable
+from bookstore.core.records import Observation
 from bookstore.enrich import Lookup, find_candidates
-from bookstore.enrich.mirror import Mirror, build
-from bookstore.models import Observation
-
-
-def isbn10(first9: str) -> str:
-    return first9 + isbnlib.isbn10_check_digit(first9)
-
-
-PENGUIN_MP = isbn10("014043016")
-OXFORD_MP = isbn10("019250015")
-MIDLAND = isbn10("025320022")
-BOLLINGEN = isbn10("069101797")
-
-
-def _line(kind: str, key: str, doc: dict) -> str:
-    doc = {"key": key, "type": {"key": f"/type/{kind}"}, **doc}
-    return f"/type/{kind}\t{key}\t1\t2026-01-01T00:00:00\t{json.dumps(doc)}\n"
-
-
-def write_dumps(folder: Path) -> Path:
-    authors = [
-        ("/authors/OL1A", {"name": "Jane Austen", "birth_date": "1775", "death_date": "1817"}),
-        ("/authors/OL2A", {"name": "Mark Van Doren"}),
-        ("/authors/OL3A", {"name": "Johann Jakob Bachofen"}),
-        ("/authors/OL4A", {"name": "Someone Else"}),
-    ]
-    works = [
-        ("/works/OL10W", {"title": "Mansfield Park", "authors": [{"author": {"key": "/authors/OL1A"}}],
-                          "subjects": ["Fiction", "England -- Fiction"], "covers": [-1, 555],
-                          "description": {"type": "/type/text", "value": "Fanny Price grows up at Mansfield."}}),
-        # a stray copy of the same work, as Open Library has many: one edition, no author
-        ("/works/OL11W", {"title": "Mansfield Park"}),
-        ("/works/OL12W", {"title": "John Dryden", "subtitle": "a study of his poetry",
-                          "authors": [{"type": {"key": "/type/author_role"}, "author": {"key": "/authors/OL2A"}}]}),
-        ("/works/OL13W", {"title": "Myth, religion, and mother right", "authors": [{"author": {"key": "/authors/OL3A"}}],
-                          "description": "Selected writings."}),
-        ("/works/OL14W", {"title": "Mother right in law", "authors": [{"author": {"key": "/authors/OL4A"}}]}),
-    ]
-    editions = [
-        ("/books/OL100M", {"works": [{"key": "/works/OL10W"}], "title": "Mansfield Park", "publishers": ["Penguin Books"],
-                           "publish_date": "1966", "physical_format": "Paperback", "number_of_pages": 464,
-                           "isbn_10": [PENGUIN_MP], "series": ["Penguin English library"], "covers": [777]}),
-        ("/books/OL101M", {"works": [{"key": "/works/OL10W"}], "title": "Mansfield Park", "publishers": ["Oxford University Press"],
-                           "publish_date": "1970", "physical_format": "Hardcover", "isbn_10": [OXFORD_MP]}),
-        ("/books/OL102M", {"works": [{"key": "/works/OL10W"}], "title": "Mansfield Park", "publishers": ["Penguin Classics"],
-                           "publish_date": "May 1, 1996", "physical_format": "Paperback", "isbn_13": ["9780140434934"]}),
-        ("/books/OL110M", {"works": [{"key": "/works/OL11W"}], "title": "Mansfield Park", "publish_date": "2012"}),
-        ("/books/OL120M", {"works": [{"key": "/works/OL12W"}], "title": "John Dryden", "publishers": ["Indiana University Press"],
-                           "publish_date": "1960", "physical_format": "paper", "series": ["Midland books ; MB 22"],
-                           "isbn_10": [MIDLAND]}),
-        ("/books/OL130M", {"works": [{"key": "/works/OL13W"}], "title": "Myth, religion, and mother right",
-                           "publishers": ["Princeton University Press"], "publish_date": "1967", "isbn_10": [BOLLINGEN],
-                           "series": ["Bollingen series ; 84"], "languages": [{"key": "/languages/eng"}]}),
-        ("/books/OL140M", {"works": [{"key": "/works/OL14W"}], "title": "Mother right in law", "publish_date": "1999"}),
-        "not json at all",
-    ]
-    folder.mkdir(parents=True, exist_ok=True)
-    for kind, rows in (("authors", authors), ("works", works), ("editions", editions)):
-        with gzip.open(folder / f"ol_dump_{kind}_2026-11-30.txt.gz", "wt", encoding="utf-8") as fh:
-            for row in rows:
-                if isinstance(row, str):
-                    fh.write(f"/type/edition\t/books/OL999M\t1\t2026\t{row}\n")
-                else:
-                    fh.write(_line(kind[:-1], *row))
-    return folder
-
-
-@pytest.fixture(scope="module")
-def mirror_path(tmp_path_factory) -> Path:
-    root = tmp_path_factory.mktemp("ol")
-    out = root / "openlibrary.sqlite"
-    build(write_dumps(root / "dumps"), out, jobs=1, progress=lambda _: None)
-    return out
+from bookstore.enrich.mirror import Mirror
+from tests.fixtures_intake import MIDLAND, PENGUIN_MP, make_lookup, mirror_file  # noqa: F401
 
 
 @pytest.fixture()
-def mirror(mirror_path: Path):
-    m = Mirror(mirror_path)
+def mirror(mirror_file: Path):  # noqa: F811
+    m = Mirror(mirror_file)
     yield m
     m.close()
 
@@ -135,8 +64,8 @@ def test_isbn_candidate_is_an_edition_with_its_works_details(mirror: Mirror):
     assert mirror.isbn_candidate("9780000000002") is None
 
 
-def test_lookup_answers_from_the_mirror_without_the_network(web, make_lookup, mirror_path: Path):
-    lookup: Lookup = make_lookup(openlibrary_mirror=mirror_path)
+def test_lookup_answers_from_the_mirror_without_the_network(web, make_lookup, mirror_file: Path):  # noqa: F811
+    lookup: Lookup = make_lookup(openlibrary_mirror=mirror_file)
     obs = Observation(source="card", title="Mansfield Park", authors=["Austen, Jane"])
     best = find_candidates(lookup, obs)[0]
     assert best.work_key == "openlibrary:/works/OL10W" and best.isbn13 is None
@@ -175,3 +104,19 @@ def test_a_works_first_year_reads_past_junk_dates(tmp_path):
     assert mirror.first_year("openlibrary:/works/OL20W") == 1791     # Boswell's own lifetime: kept
     assert mirror.first_year("openlibrary:/works/OL30W") == 1961     # 1904 is before Heller was twelve
     assert mirror.first_year("openlibrary:/works/OL40W") == 1955
+
+
+def test_a_missing_mirror_file_is_a_service_that_is_off(make_lookup, tmp_path):  # noqa: F811
+    with pytest.raises(Unavailable, match="names no mirror file") as caught:
+        make_lookup(openlibrary_mirror=tmp_path / "nowhere.sqlite")
+    assert caught.value.code == "mirror.unavailable"
+
+
+def test_the_mirror_module_imports_without_django():
+    """The build's worker processes import enrich.mirror bare: it, and enrich itself, must not need Django set up."""
+    import subprocess
+    import sys
+
+    code = "import bookstore.enrich.mirror, bookstore.enrich.matcher, bookstore.enrich; print('ok')"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env={"PATH": "", "PYTHONPATH": str(Path(__file__).parents[1] / "src")})
+    assert done.stdout.strip() == "ok", done.stderr

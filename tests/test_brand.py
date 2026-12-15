@@ -1,5 +1,7 @@
-"""The 1984 Bookstore brand (docs/brand.md): generated marks are current, colours are tokens that pass WCAG AA in
-both modes, and the brand's voice stays in the frame around the controls."""
+"""The 1984 Bookstore brand (docs/brand.md): generated marks are current, colours are tokens (one file) that pass
+WCAG AA in both modes, and the brand's voice stays in the frame around the controls."""
+
+from __future__ import annotations
 
 import importlib.util
 import re
@@ -8,9 +10,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "bookstore" / "web" / "static"
-CSS = (STATIC / "app.css").read_text(encoding="utf-8")
-INDEX = (STATIC / "index.html").read_text(encoding="utf-8")
+PACKAGE = ROOT / "src" / "bookstore"
+BRAND = PACKAGE / "core" / "static" / "brand"
+TOKENS = (BRAND / "tokens.css").read_text(encoding="utf-8")
+INDEX = (PACKAGE / "staff" / "templates" / "staff" / "index.html").read_text(encoding="utf-8")
+STYLESHEETS = [BRAND / "base.css", BRAND / "marks.css", PACKAGE / "staff" / "static" / "staff" / "app.css"]
 
 
 def _build():
@@ -21,8 +25,8 @@ def _build():
 
 
 def _tokens(mode: str) -> dict[str, str]:
-    dark_at = CSS.index("@media (prefers-color-scheme: dark)")
-    block = CSS[:dark_at] if mode == "light" else CSS[dark_at:CSS.index("* { box-sizing")]
+    dark_at = TOKENS.index("@media (prefers-color-scheme: dark)")
+    block = TOKENS[:dark_at] if mode == "light" else TOKENS[dark_at:]
     return dict(re.findall(r"--fleet-color-([a-z-]+):\s*(#[0-9a-fA-F]{6})", block))
 
 
@@ -40,10 +44,10 @@ def test_generated_marks_are_current():
     # tools/brand/build.py owns these files; edit the script and run it, never the files
     for path, content in _build().outputs().items():
         assert path.read_text(encoding="utf-8") == content, f"{path.relative_to(ROOT)} is stale: run python tools/brand/build.py"
-    assert (STATIC / "social.png").is_file()
+    assert (BRAND / "social.png").read_bytes().startswith(b"\x89PNG")
 
 
-# text pairs the stylesheet uses: (foreground, background)
+# text pairs the stylesheets use: (foreground, background)
 TEXT_PAIRS = [("ink", "bg"), ("ink", "bg-elevated"), ("ink-muted", "bg"), ("ink-muted", "bg-elevated"), ("on-primary", "primary"),
               ("primary", "bg-elevated"), ("accent", "bg"), ("accent", "bg-elevated"), ("on-primary", "accent"), ("on-primary", "danger"),
               ("success", "bg-elevated"), ("warning", "bg-elevated"), ("danger", "bg-elevated"), ("bg", "ink")]
@@ -57,10 +61,17 @@ def test_text_colours_pass_wcag_aa(mode):
     assert not weak, f"{mode} mode under 4.5:1: {weak}"
 
 
-def test_colour_literals_live_only_in_the_token_block():
-    after_tokens = CSS.split("* { box-sizing: border-box; }", 1)[1]
-    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", after_tokens)
-    assert not re.findall(r"var\(--(?!fleet-)", CSS)          # every custom property is a fleet token
+@pytest.mark.parametrize("sheet", STYLESHEETS, ids=lambda p: p.name)
+def test_colour_literals_live_only_in_the_token_file(sheet):
+    css = sheet.read_text(encoding="utf-8")
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(", css)
+    assert not re.findall(r"var\(--(?!fleet-)", css)          # every custom property is a fleet token
+    assert not re.findall(r"--fleet-[a-z-]+\s*:", css)        # and only tokens.css defines them
+
+
+def test_the_pages_link_the_token_file():
+    assert "{% static 'brand/tokens.css' %}" in INDEX and INDEX.index("brand/tokens.css") < INDEX.index("staff/app.css")
+    assert '@import url("tokens.css")' in (BRAND / "base.css").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])
@@ -70,24 +81,27 @@ def test_the_marks_use_the_token_colours(mode):
         "ink": tokens["ink"], "paper": tokens["bg-elevated"], "ground": tokens["bg"], "red": tokens["accent"], "muted": tokens["ink-muted"]}
 
 
-def test_the_page_carries_the_name_and_keeps_the_controls_plain():
-    assert "<title>1984 Bookstore</title>" in INDEX and '<span class="sr-only">1984 Bookstore</span>' in INDEX
-    assert 'class="wordmark"' in INDEX and "Back from the memory hole." in INDEX
-    assert " style=" not in INDEX                              # the CSP allows no inline style
-    nav = re.search(r'<nav aria-label="Sections">(.*?)</nav>', INDEX, re.S).group(1)
+def test_the_page_carries_the_name_and_keeps_the_controls_plain(client, staff):
+    client.force_login(staff)
+    page = client.get("/staff/").content.decode()
+    assert "<title>1984 Bookstore</title>" in page and '<span class="sr-only">1984 Bookstore</span>' in page
+    assert 'class="wordmark"' in page and "Back from the memory hole." in page
+    assert " style=" not in INDEX and " style=" not in page        # the CSP allows no inline style
+    nav = re.search(r'<nav aria-label="Sections">(.*?)</nav>', page, re.S).group(1)
     labels = [re.sub(r"<[^>]+>", "", b).strip() for b in re.findall(r"<button[^>]*>(.*?)</button>", nav, re.S)]
     assert labels == ["Search", "Browse", "Ask", "Scan", "Review", "Stock", "Insights"]   # the voice is frame-only
 
 
-def test_the_names(tmp_path):
-    from fastapi.testclient import TestClient
+def test_the_names():
+    from django.conf import settings
 
     from bookstore import NAME, SLUG
-    from bookstore.api import create_app
-    from bookstore.config import Settings
+    from bookstore.conf import Settings
 
     assert (NAME, SLUG) == ("1984 Bookstore", "1984-bookstore")
     assert Settings().user_agent.startswith("1984-bookstore/")
-    with TestClient(create_app(Settings(db_path=tmp_path / "t.db", offline=True))) as client:
-        assert client.app.title == "1984 Bookstore"
-        assert client.get("/api/v1/integrations/ocrmd").json()["name"] == "1984 Bookstore"
+    assert settings.SPECTACULAR_SETTINGS["TITLE"].startswith("1984 Bookstore")
+
+
+def test_ocrmd_knows_the_shop_by_its_name(api):
+    assert api.get("/api/v1/integrations/ocrmd").json()["name"] == "1984 Bookstore"

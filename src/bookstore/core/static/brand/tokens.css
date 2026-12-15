@@ -1,0 +1,19 @@
+/* Design tokens, under the fleet's names (--fleet-*), in the 1984 Bookstore skin (docs/brand.md).
+   The only file with colour literals: every other stylesheet uses these. tools/brand/build.py keeps the marks'
+   colours equal to them, and tests/test_brand.py checks their contrast. */
+:root {
+  /* light: newsprint, ink and the Party's red */
+  --fleet-color-bg: #f3eee2; --fleet-color-bg-elevated: #fbf8f1; --fleet-color-ink: #1a1917; --fleet-color-ink-muted: #57524a;
+  --fleet-color-border: #d6cdb9; --fleet-color-primary: #1a1917; --fleet-color-on-primary: #fbf8f1; --fleet-color-accent: #a8201a;
+  --fleet-color-success: #2b5f31; --fleet-color-warning: #7a4f00; --fleet-color-danger: #a01c1c;
+  --fleet-radius-base: 4px; --fleet-space-3: 1rem;
+  --fleet-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fleet-font-mono: "Courier New", Courier, ui-monospace, SFMono-Regular, Menlo, monospace;   /* the cards' typewriter */
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  /* dark: the telescreen */
+  :root { --fleet-color-bg: #121512; --fleet-color-bg-elevated: #1b1f1b; --fleet-color-ink: #e9e6dc; --fleet-color-ink-muted: #a4a99f;
+    --fleet-color-border: #353c35; --fleet-color-primary: #e9e6dc; --fleet-color-on-primary: #121512; --fleet-color-accent: #ff6a5c;
+    --fleet-color-success: #7cc489; --fleet-color-warning: #e2b55a; --fleet-color-danger: #ff8a80; }
+}

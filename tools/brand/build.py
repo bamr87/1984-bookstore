@@ -1,7 +1,11 @@
 """Draw the 1984 Bookstore marks from one geometry and write them where they are used.
 
-    python tools/brand/build.py            # the favicon, the README wordmarks and the header's inline wordmark
+    python tools/brand/build.py            # the favicon, the README wordmarks and the pages' inline wordmark
     python tools/brand/build.py --social   # also the social image (needs Google Chrome or Chromium for the PNG)
+
+The web marks go to src/bookstore/core/static/brand/ (the favicon, the social image) and
+src/bookstore/core/templates/brand/wordmark.html (the inline wordmark the pages include); the README's
+to docs/brand/.
 
 The letters are drawn here, on a 6 x 10 grid, rather than set in a font: the marks need no font file, no
 licence and no network, and look the same everywhere. See docs/brand.md for what each mark is for.
@@ -10,7 +14,6 @@ licence and no network, and look the same everywhere. See docs/brand.md for what
 from __future__ import annotations
 
 import argparse
-import re
 import shutil
 import subprocess
 import sys
@@ -18,7 +21,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "bookstore" / "web" / "static"
+STATIC = ROOT / "src" / "bookstore" / "core" / "static" / "brand"
+TEMPLATES = ROOT / "src" / "bookstore" / "core" / "templates" / "brand"
 DOCS = ROOT / "docs" / "brand"
 
 # -- the letters -------------------------------------------------------------------------------------
@@ -73,8 +77,8 @@ def text_width(text: str, scale: float = 1.0) -> float:
 
 
 # -- colours -------------------------------------------------------------------------------------------
-# Literal colours live only in standalone files (the favicon, README images, the social image); the page's
-# inline wordmark takes them from the design tokens in app.css. Keep these equal to the tokens there.
+# Literal colours live only in standalone files (the favicon, README images, the social image); the pages'
+# inline wordmark takes them from the design tokens in core/static/brand/tokens.css. Keep these equal to them.
 LIGHT = {"ink": "#1a1917", "paper": "#fbf8f1", "ground": "#f3eee2", "red": "#a8201a", "muted": "#57524a"}
 DARK = {"ink": "#e9e6dc", "paper": "#1b1f1b", "ground": "#121512", "red": "#ff6a5c", "muted": "#a4a99f"}
 
@@ -108,7 +112,7 @@ def _lockup(classes: dict[str, str] | None = None, colours: dict[str, str] | Non
 
 
 def inline_wordmark() -> str:
-    """The header's wordmark, coloured by app.css through classes (so it follows the light and dark tokens)."""
+    """The pages' wordmark, coloured by brand/marks.css through classes (so it follows the light and dark tokens)."""
     body, w, h = _lockup(classes={"red": "wm-red", "bar": "wm-bar", "cut": "wm-cut", "word": "wm-word"})
     return (f'<svg class="wordmark" viewBox="-1 -1 {_num(w + 1)} {_num(h + 1)}" aria-hidden="true" focusable="false">'
             f"{body}</svg>")
@@ -170,25 +174,18 @@ body {{ display: grid; grid-template-columns: auto 1fr; align-items: center; gap
 
 
 # -- writing -------------------------------------------------------------------------------------------
-INLINE_START, INLINE_END = "<!-- wordmark: tools/brand/build.py -->", "<!-- /wordmark -->"
-
-
-def with_inline_wordmark(html: str) -> str:
-    """index.html with the block between the wordmark markers replaced by the current wordmark."""
-    pattern = re.compile(re.escape(INLINE_START) + ".*?" + re.escape(INLINE_END), re.S)
-    if not pattern.search(html):
-        raise SystemExit(f"index.html has no {INLINE_START} ... {INLINE_END} block")
-    return pattern.sub(lambda _: INLINE_START + inline_wordmark() + INLINE_END, html)
+def wordmark_template() -> str:
+    """The template a page includes for the inline wordmark (``{% include "brand/wordmark.html" %}``)."""
+    return "{# drawn by tools/brand/build.py: edit the script and run it, never this file #}" + inline_wordmark() + "\n"
 
 
 def outputs() -> dict[Path, str]:
     """Every text file this script owns, with the content it should have."""
-    index = STATIC / "index.html"
     return {
         STATIC / "favicon.svg": favicon(),
+        TEMPLATES / "wordmark.html": wordmark_template(),
         DOCS / "wordmark-light.svg": standalone_wordmark(LIGHT),
         DOCS / "wordmark-dark.svg": standalone_wordmark(DARK),
-        index: with_inline_wordmark(index.read_text(encoding="utf-8")),
     }
 
 
@@ -213,10 +210,10 @@ def render_social(out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--social", action="store_true", help="also render bookstore/web/static/social.png with Chrome")
+    parser.add_argument("--social", action="store_true", help="also render src/bookstore/core/static/brand/social.png with Chrome")
     args = parser.parse_args(argv)
-    DOCS.mkdir(parents=True, exist_ok=True)
     for path, content in outputs().items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         print(f"wrote {path.relative_to(ROOT)}")
     if args.social:

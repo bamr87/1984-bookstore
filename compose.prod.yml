@@ -1,0 +1,110 @@
+# The shop on its server (the fleet's Google Cloud node, ADR 0020): the published image, Postgres and Redis
+# on persistent volumes, the app on the node's loopback behind its reverse proxy, which terminates TLS.
+#
+#   BOOKSTORE_IMAGE=ghcr.io/bash-365/1984-bookstore:<version> docker compose -f compose.prod.yml --env-file .env up -d
+#
+# .env holds the production settings (see .env.example): APP_ENV=production, BOOKSTORE_SECRET_KEY,
+# BOOKSTORE_ALLOWED_HOSTS, BOOKSTORE_SITE_URL, POSTGRES_PASSWORD, and the keys of the sales channels.
+# docs/operations.md has the deploy, backup, restore and rollback steps.
+x-fleet: &fleet
+  labels:
+    com.bamr87.fleet.repo: bash-365/1984-bookstore
+    com.bamr87.fleet.project: 1984-bookstore
+    com.bamr87.fleet.stack: python
+    com.bamr87.fleet.log_format: json
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+x-app: &app
+  <<: *fleet
+  image: ${BOOKSTORE_IMAGE:?set BOOKSTORE_IMAGE to ghcr.io/bash-365/1984-bookstore:<version>}
+  env_file:
+    - path: .env
+      required: true
+  environment:
+    APP_ENV: production
+    BOOKSTORE_BEHIND_PROXY: "true"
+    DATABASE_URL: postgres://bookstore:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/bookstore
+    REDIS_URL: redis://redis:6379/0
+  volumes:
+    - media:/data/media
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *fleet
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: bookstore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: bookstore
+    volumes:
+      - pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bookstore", "-d", "bookstore"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    <<: *fleet
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "bookstore", "migrate", "--noinput"]
+    restart: "no"
+    healthcheck: { disable: true }
+
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:${BOOKSTORE_APP_PORT:-8040}:8040"   # the reverse proxy on the node forwards here
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "bookstore", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    healthcheck:   # the image's check is the web's; a worker answers Celery's ping instead
+      test: ["CMD-SHELL", "celery -A bookstore inspect ping -d celery@$$HOSTNAME --timeout 10 >/dev/null"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "bookstore", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  pg:
+    name: bookstore-pg
+  redis:
+    name: bookstore-redis
+  media:
+    name: bookstore-media

@@ -1,7 +1,7 @@
 import pytest
 
-from bookstore import isbn, money
-from bookstore.text import clean_title, fold, name_likeness, name_similarity, person_name, similarity, sort_name, sort_title
+from bookstore.core import isbn, money
+from bookstore.core.text import clean_title, fold, name_likeness, name_similarity, person_name, similarity, sort_name, sort_title
 
 
 @pytest.mark.parametrize("value", ["9780141439808", "978-0-14-143980-8", "ISBN 978 0 14 143980 8", "isbn-13: 9780141439808"])
@@ -75,7 +75,7 @@ def test_money():
 
 
 def test_head_similarity_reads_a_card_title_that_runs_on():
-    from bookstore.text import head_similarity
+    from bookstore.core.text import head_similarity
 
     assert head_similarity("ART BEFORE COLUMBUS Art of Anct. Mexico", "Art before Columbus") > 0.9
     assert head_similarity("CONVERSATIONS WITH WILLIE (Somerset Maugham)", "Conversations with Willie") == 1.0
@@ -84,8 +84,9 @@ def test_head_similarity_reads_a_card_title_that_runs_on():
     assert head_similarity("Mansfield Park", "Mansfield") <= 0.7               # a single word is weak evidence
     assert head_similarity("Art before Columbus", "Art") == 0.0                # and a short one none
 
-    from bookstore.enrich.matcher import score
-    from bookstore.models import Candidate, Observation
+    matcher = pytest.importorskip("bookstore.enrich.matcher")
+    score = matcher.score
+    from bookstore.core.records import Candidate, Observation
 
     # a one-word main title with the card's author: a candidate worth showing, never one to accept unseen
     card = Observation(source="card", title="STYLE An Anti-Textbook", authors=["Lanham, Richard A."])
@@ -94,13 +95,13 @@ def test_head_similarity_reads_a_card_title_that_runs_on():
 
 
 def test_initials_match_the_names_they_stand_for():
-    from bookstore.text import name_similarity
+    from bookstore.core.text import name_similarity
 
     assert name_similarity("Heizer, R.F.", "Robert Fleming Heizer") >= 0.95
     assert name_similarity("Eliot, TS", "Thomas Stearns Eliot") >= 0.95       # run-together initials, as the cards type them
     assert name_similarity("Lawrence, DH", "D. H. Lawrence") >= 0.95
     assert name_similarity("Tolkien, JRR", "J.R.R. Tolkien") >= 0.95
-    from bookstore.text import person_name
+    from bookstore.core.text import person_name
 
     assert person_name("Eliot, TS") == "T. S. Eliot" and person_name("WILSON, ED") == "Ed Wilson"   # all capitals: maybe a name
     assert name_similarity("Martin, R.", "Ralph G. Martin") >= 0.95
@@ -109,10 +110,22 @@ def test_initials_match_the_names_they_stand_for():
 
 
 def test_expand_spells_out_a_typists_shortcuts():
-    from bookstore.text import expand, similarity
+    from bookstore.core.text import expand, similarity
 
     assert "seventeenth century" in expand('STUDIES IN 17"CENTURY POETIC').lower()
     assert expand("WORKING LIFE OF WOMEN IN THE 17th Century").endswith("seventeenth Century")
     assert expand("BOOK OF GODS & RITES & ANC. CALENDAR") == "BOOK OF GODS & RITES & ancient CALENDAR"
     assert expand("Between Us") == "Between Us"                              # a word, not an abbreviation
     assert similarity("COMMUNISTIC SOCIETIES OF THE US", "Communistic Societies of the United States") == 1.0
+
+
+def test_squash_is_linear_on_long_runs_of_punctuation():
+    """A run of separators that does not reach the end used to backtrack quadratically (CodeQL py/polynomial-redos)."""
+    import time
+
+    from bookstore.core.text import squash
+
+    started = time.perf_counter()
+    assert squash("- Avon -" + " -" * 50_000 + " x").startswith("Avon")
+    assert squash("- Avon, ") == "Avon" and squash("Penguin Books Ltd.") == "Penguin Books Ltd." and squash("The End.") == "The End"
+    assert time.perf_counter() - started < 1.0
