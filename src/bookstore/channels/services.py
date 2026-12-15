@@ -418,7 +418,10 @@ def import_order(co: ChannelOrder) -> tuple[Order, bool]:
                     sales.add_copy(order.id, sku, price_cents=line.price_cents)
                     taken.append(sku)
                 except DomainError as exc:
-                    problems.append(f"{sku} had already gone ({exc})")
+                    # The reason a person reads says what happened; the error's own words go to the log.
+                    problems.append(f"{sku} had already gone")
+                    log.info("%s order %s: %s not taken: %s", co.channel, co.external_id, sku, exc,
+                             extra={"channel": co.channel, "external_id": co.external_id, "sku": sku})
         locked = Order.objects.select_for_update().get(id=order.id)
         if not taken:
             sales.flag(locked, f"{label} order {co.external_id}: nothing on it could be taken: {'; '.join(problems)}. "
@@ -602,8 +605,11 @@ def push_fulfilment(shipment_id: int) -> str:
     except TransientError:
         raise
     except ProviderError as exc:
+        log.warning("%s refused the fulfilment of order %s: %s", order.channel, order.number, exc,
+                    extra={"channel": order.channel, "order_id": order.id})
         with transaction.atomic():
-            sales.flag(Order.objects.select_for_update().get(id=order.id), f"could not tell {label} it shipped: {exc}")
+            sales.flag(Order.objects.select_for_update().get(id=order.id),
+                       f"could not tell {label} it shipped: {label} refused it (the log has its answer); mark it shipped there")
         return "refused"
     log_event("channel.fulfilment_sent", order_id=order.id, channel=order.channel, carrier=shipment.carrier,
               tracking_number=shipment.tracking_number or None)
