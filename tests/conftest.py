@@ -30,9 +30,28 @@ def shop_settings() -> Settings:
     return Settings(app_env="test", request_interval=0.0, providers=("openlibrary",))
 
 
+def _with_role(user, role: str):
+    from django.contrib.auth.models import Group
+
+    user.groups.add(Group.objects.get(name=role))
+    return user
+
+
 @pytest.fixture
 def staff(django_user_model):
-    return django_user_model.objects.create_user("clerk@example.com", "a long test password", is_staff=True, name="Clerk")
+    """A clerk: sells at the till and takes payments; cannot refund."""
+    return _with_role(django_user_model.objects.create_user("clerk@example.com", "a long test password", is_staff=True, name="Clerk"), "Clerk")
+
+
+@pytest.fixture
+def manager(django_user_model):
+    """A manager: everything in the shop, refunds included."""
+    return _with_role(django_user_model.objects.create_user("manager@example.com", "a long test password", is_staff=True, name="Manager"), "Manager")
+
+
+@pytest.fixture
+def cataloguer(django_user_model):
+    return _with_role(django_user_model.objects.create_user("cards@example.com", "a long test password", is_staff=True, name="Cards"), "Cataloguer")
 
 
 @pytest.fixture
@@ -46,6 +65,17 @@ def api(staff) -> APIClient:
     client = APIClient()
     client.force_authenticate(staff)
     return client
+
+
+@pytest.fixture
+def as_user():
+    """An API client signed in as the given user."""
+    def make(user) -> APIClient:
+        client = APIClient()
+        client.force_authenticate(user)
+        return client
+
+    return make
 
 
 @pytest.fixture

@@ -29,6 +29,7 @@
       <button type="button" data-view="review">Review <span class="badge" id="review-count" hidden></span></button>
       <button type="button" data-view="stock">Stock</button>
       <button type="button" data-view="insights">Insights</button>
+      <a class="navlink" href="{% url 'till' %}">Till</a>
     </nav>
     <form class="who" method="post" action="{% url 'logout' %}">
       {% csrf_token %}

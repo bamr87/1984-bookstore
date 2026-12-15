@@ -107,6 +107,9 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "release-expired-holds": {"task": "sales.release_expired_holds", "schedule": 60.0},
+}
 
 # -- passwords and accounts ----------------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [

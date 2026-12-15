@@ -8,6 +8,7 @@ body { margin: 0; font: 16px/1.5 var(--fleet-font-sans); background: var(--fleet
 .top { border-top: 5px solid var(--fleet-color-accent); display: flex; flex-wrap: wrap; align-items: center; gap: var(--fleet-space-3); padding: .75rem 1.25rem; border-bottom: 1px solid var(--fleet-color-border); background: var(--fleet-color-bg-elevated); position: sticky; top: 0; z-index: 5; }
 nav { display: flex; flex-wrap: wrap; gap: .25rem; }
 nav button { background: none; color: var(--fleet-color-ink); border: 0; border-radius: var(--fleet-radius-base); padding: .4rem .9rem; }
+nav a.navlink { color: var(--fleet-color-ink); text-decoration: none; border-radius: var(--fleet-radius-base); padding: .4rem .9rem; border-left: 1px solid var(--fleet-color-border); }
 nav button[aria-current="page"] { background: var(--fleet-color-primary); color: var(--fleet-color-on-primary); }
 main { flex: 1 0 auto; width: 100%; max-width: 72rem; margin: 0 auto; padding: 1.25rem; }
 h2 { margin-top: 0; } h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
