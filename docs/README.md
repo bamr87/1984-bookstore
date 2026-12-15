@@ -9,7 +9,7 @@
 
 | Document | What it covers |
 | --- | --- |
-| [`AGENTS.md`](../AGENTS.md) | Back from the memory hole: scan, catalog, track, search, organize and analyze a bookstore's stock, with barcode and inventory-card intake, Open Library matching with a review queue, a web app and an API. |
+| [`AGENTS.md`](../AGENTS.md) | Back from the memory hole: the catalog, inventory, sales and online store and library of a shop of used and rare books, with barcode and inventory-card intake, Open Library matching with a review queue, a till, and listings on Shopify and… |
 | [`CHANGELOG.md`](../CHANGELOG.md) | What changed in each release of 1984 Bookstore. |
 | [`SECURITY.md`](../SECURITY.md) | How to report a vulnerability in 1984 Bookstore, and what is in scope. |
 
@@ -24,12 +24,14 @@
 | [`docs/intake.md`](intake.md) | How a scanned book becomes a catalog entry: the scan sources, the matching passes and their scores, the review queue, and when stock is received. |
 | [`docs/legacy.md`](legacy.md) | Where 1984 Bookstore came from: the inventory-card scripts in it-journey, how they were restored, and what their output taught the rebuild. |
 | [`docs/market-value.md`](market-value.md) | What the shop's books are worth on the open market: prices for every ISBN from Better World Books (through Open Library) and eBay, kept as history, and an estimated retail value for each book with its basis and confidence. |
+| [`docs/migrating-from-sqlite.md`](migrating-from-sqlite.md) | The cutover runbook: how to bring a shop's SQLite database (1984 Bookstore 0.1, the FastAPI app) into the Postgres database the Django app runs on, check that everything arrived, and fall back if it does not. |
 | [`docs/openlibrary-mirror.md`](openlibrary-mirror.md) | A local copy of Open Library, built from its monthly data dumps: every author, work, edition and ISBN, queried by the matcher and the enrichment instead of the web API. |
+| [`docs/ROADMAP.md`](ROADMAP.md) | From a single-shop catalog tool to a production store: what is built, what is next, and what is the maintainer's to do. The decision behind it is [ADR 0001](adr/0001-django-postgres-and-commerce.md). |
 
-### `tools/digitize/`
+### `docs/adr/`
 
 | Document | What it covers |
 | --- | --- |
-| [`tools/digitize/README.md`](../tools/digitize/README.md) | Turn the scanned inventory-card PDF into enhanced page images and validated JSON, with OCR and a small vision LLM, on a GPU workstation. |
+| [`docs/adr/0001-django-postgres-and-commerce.md`](adr/0001-django-postgres-and-commerce.md) | 1984 Bookstore was a single-shop tool: one Python package on FastAPI, a plain-DOM web app, and SQLite with hand-written migrations, run on a machine in the shop. |
 
 <!-- AUTO:docs-index:end -->
