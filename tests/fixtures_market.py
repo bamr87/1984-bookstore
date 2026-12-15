@@ -3,28 +3,20 @@
 Ollama is faked with httpx's MockTransport: embeddings are a bag of hashed words (so texts that share
 words are close), and the chat model answers by citing the first book in its context plus one it was
 never given, which the answer must not keep.
-
-Some of what these areas call belongs to other areas' ports (search, the enrich module's card
-evidence, the Open Library mirror). Until a port lands its module is a contract stub: ``search_port``
-and ``editions_port`` stand in for the missing functions with small, honest versions over the same
-tables, and step aside once the real ones are there. Tests that need the real thing are skipped with
-``needs(...)`` naming the module.
 """
 
 from __future__ import annotations
 
 import hashlib
-import importlib
 import itertools
 import json
 import re
-from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
 import pytest
 
-from bookstore.catalog.models import Book, BookEdition
+from bookstore.catalog.models import BookEdition
 from bookstore.conf import Settings
 from bookstore.core.llm import Ollama
 from bookstore.intake.models import Scan
@@ -101,127 +93,11 @@ def ai_on(monkeypatch, ollama: Ollama, settings) -> Ollama:
     return ollama
 
 
-# ---------------------------------------------------------------- other areas' ports, until they land
-
-def landed(module: str, *names: str) -> bool:
-    """Whether another area's port has landed: its module imports and has these names, and is not a stub."""
-    try:
-        mod = importlib.import_module(module)
-    except ImportError:
-        return False
-    if not all(hasattr(mod, n) for n in names):
-        return False
-    if module == "bookstore.catalog.search":
-        try:
-            mod.parse("")
-        except NotImplementedError:
-            return False
-    return True
-
-
-def needs(module: str, *names: str):
-    """Skip a test until another area's ``module`` (with ``names``) is ported."""
-    return pytest.mark.skipif(not landed(module, *names), reason=f"needs {module}{' (' + ', '.join(names) + ')' if names else ''} "
-                                                              "from another area's port")
-
-
-def needs_command(name: str):
-    """Skip a test until another area's ``bookstore NAME`` command is ported."""
-    from django.core.management import get_commands
-
-    return pytest.mark.skipif(name not in get_commands(), reason=f"needs the `bookstore {name}` command from another area's port")
-
-
-def route(path: str) -> bool:
-    """Whether the API serves ``path`` yet (another area's endpoints)."""
-    from django.urls import Resolver404, resolve
-
-    try:
-        resolve(path)
-    except Resolver404:
-        return False
-    return True
-
-
-@dataclass
-class _Query:
-    text: str
-    limit: int = 50
-    filters: dict[str, Any] = field(default_factory=dict)
-
-
-def _summary(book_id: int) -> dict[str, Any]:
-    """The old ``search.summary`` shape, for what this area reads of it."""
-    from bookstore.catalog.services import get_book
-    from bookstore.market.rarity import rarity_of
-    from bookstore.market.services import value_of
-
-    book = get_book(book_id)
-    value = value_of(book_id) or {}
-    rare = rarity_of(book_id) or {}
-    keep = ("id", "title", "subtitle", "isbn13", "published_year", "publisher", "binding", "cover_url", "verified", "authors", "tags")
-    return {**{k: book[k] for k in keep}, "in_stock": book["stock"]["in_stock"], "value_cents": value.get("value_cents"),
-            "value_basis": value.get("basis"), "value_confidence": value.get("confidence"), "base_cents": value.get("base_cents"),
-            "total_cents": value.get("total_cents"), "rarity": rare.get("level"), "rarity_score": rare.get("score")}
-
-
-def _search(query: _Query) -> dict[str, Any]:
-    """Every word must match the catalog's search vector (the old search's AND)."""
-    from django.contrib.postgres.search import SearchQuery
-
-    books = Book.objects.all()
-    if query.text.strip():
-        books = books.filter(search_vector=SearchQuery(query.text, config="english", search_type="plain"))
-    ids = list(books.order_by("id").values_list("id", flat=True))
-    return {"items": [_summary(i) for i in ids[: query.limit]], "total": len(ids), "next_cursor": None}
-
-
 @pytest.fixture
-def search_port(monkeypatch):
-    """``bookstore.catalog.search`` until the search port lands: words against the catalog's search vector,
-    and the summary shape resolve_book, related, Ask and the MCP tools read."""
-    from bookstore.catalog import search
-
-    if landed("bookstore.catalog.search", "parse", "search", "summary"):
-        return search
-    monkeypatch.setattr(search, "parse", lambda text, **filters: _Query(text, filters.pop("limit", 50), filters))
-    monkeypatch.setattr(search, "search", _search)
-    monkeypatch.setattr(search, "summary", _summary)
-    return search
-
-
-@dataclass
-class _CardEvidence:
-    received_year: int | None = None
-    carded: bool = False
-
-    @property
-    def published_by(self) -> int | None:
-        return self.received_year or (1984 if self.carded else None)
-
-    @classmethod
-    def from_cards(cls, cards: list[dict[str, Any]]) -> "_CardEvidence":
-        years = [int(str(r.get("date_iso"))[:4]) for c in cards for r in c.get("received") or []
-                 if str(r.get("date_iso") or "")[:4].isdigit() and 1978 <= int(str(r.get("date_iso"))[:4]) <= 1984]
-        return cls(min(years) if years else None, bool(cards))
-
-
-def _cards_for_book(book_id: int) -> list[dict[str, Any]]:
-    raws = Scan.objects.filter(book_id=book_id, source="card", status="accepted").order_by("id").values_list("raw", flat=True)
-    return [r["card"] for r in raws if isinstance(r, dict) and isinstance(r.get("card"), dict)]
-
-
-@pytest.fixture
-def editions_port(monkeypatch):
-    """``bookstore.enrich.editions`` until the enrich port lands: a card's evidence (its first receipt), the
-    accepted cards behind a book, and no other records of a work."""
+def editions_port():
+    """``bookstore.enrich.editions``, for tests that stand in one of its lookups (another work's records)."""
     from bookstore.enrich import editions
 
-    if landed("bookstore.enrich.editions", "CardEvidence", "cards_for_book", "sibling_works"):
-        return editions
-    monkeypatch.setattr(editions, "CardEvidence", _CardEvidence, raising=False)
-    monkeypatch.setattr(editions, "cards_for_book", _cards_for_book, raising=False)
-    monkeypatch.setattr(editions, "sibling_works", lambda mirror, work_key, limit=4: [], raising=False)
     return editions
 
 

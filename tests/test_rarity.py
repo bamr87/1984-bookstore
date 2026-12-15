@@ -10,9 +10,7 @@ from bookstore.catalog import services as catalog
 from bookstore.market import rarity
 from bookstore.market import services as market
 
-from .fixtures_market import card, edition, needs, route, search_port  # noqa: F401
-
-pytestmark = pytest.mark.usefixtures("search_port")
+from .fixtures_market import card, edition  # noqa: F401
 
 
 def carded(title: str, isbn: str, *, editions: int, list_cents: int, **quote) -> int:
@@ -80,7 +78,6 @@ def test_the_api_shows_the_signs(api, rare_shop):
     assert api.get(f"/api/v1/books/{monster}/market").json()["rarity"]["score"] == 75
 
 
-@needs("bookstore.catalog.search", "parse", "facets")
 def test_search_filters_sorts_and_groups_by_rarity(rare_shop):
     from bookstore.catalog import search
 
@@ -97,7 +94,6 @@ def test_search_filters_sorts_and_groups_by_rarity(rare_shop):
     assert search.facets()["show"]["rare"] == 1 and search.facets()["show"]["scarce"] == 2
 
 
-@pytest.mark.skipif(not route("/api/v1/search"), reason="needs the search endpoint from the search port")
 def test_the_search_api_filters_by_rarity(api, rare_shop):
     market.value_books()
     assert api.get("/api/v1/search", {"rarity": "rare"}).json()["books"] == 1

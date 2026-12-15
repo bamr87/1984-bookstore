@@ -8,7 +8,6 @@ import re
 from pathlib import Path
 
 import pytest
-from django.urls import Resolver404, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "bookstore"
@@ -105,8 +104,4 @@ def test_the_names():
 
 
 def test_ocrmd_knows_the_shop_by_its_name(api):
-    try:
-        resolve("/api/v1/integrations/ocrmd")
-    except Resolver404:
-        pytest.skip("waiting on the library port: /api/v1/integrations/ocrmd is not in this worktree")
     assert api.get("/api/v1/integrations/ocrmd").json()["name"] == "1984 Bookstore"

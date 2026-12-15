@@ -28,9 +28,7 @@ from bookstore.market import services as market
 from bookstore.mcp.server import build_server
 from bookstore.mcp.tools import Tools, read_only_session, shop_schema
 
-from .fixtures_market import ai_on, card, edition, fake_ollama, needs, ollama, run, search_port  # noqa: F401
-
-pytestmark = pytest.mark.usefixtures("search_port")
+from .fixtures_market import ai_on, card, edition, fake_ollama, ollama, run  # noqa: F401
 
 
 @pytest.fixture
@@ -200,18 +198,17 @@ def test_the_mcp_servers_database_sessions_are_read_only():
 @pytest.fixture
 def mirror_file(tmp_path_factory):
     """The enrich port's test mirror, built from its tiny dumps."""
-    mirror = pytest.importorskip("bookstore.enrich.mirror", reason="needs bookstore.enrich.mirror from the enrich port")
-    dumps = pytest.importorskip("tests.test_mirror", reason="needs tests/test_mirror.py (write_dumps) from the enrich port")
+    from bookstore.enrich import mirror
+    from tests import fixtures_intake as dumps
     root = tmp_path_factory.mktemp("ol")
     mirror.build(dumps.write_dumps(root / "dumps"), root / "ol.sqlite", jobs=1, progress=lambda _: None)
     return root / "ol.sqlite"
 
 
-@needs("bookstore.enrich.editions", "publisher_match", "binding_family")
 def test_mcp_tools_and_server(shop_settings, world, mirror_file, ollama):
     from mcp.server.mcpserver.exceptions import ToolError
 
-    from tests.test_mirror import PENGUIN_MP
+    from tests.fixtures_intake import PENGUIN_MP
 
     settings = shop_settings.override(openlibrary_mirror=mirror_file)
     tools = Tools(settings)
@@ -363,7 +360,6 @@ def test_graph_connect_needs_its_settings():
     assert err.value.code == "graph.unavailable" and isinstance(err.value, RuntimeError)
 
 
-@needs("bookstore.enrich.mirror", "build")
 def test_graph_export_of_the_test_mirror(tmp_path, world, mirror_file):
     out = tmp_path / "graph"
     counts = graphlib.export(mirror_file, out, shop=True, progress=lambda _: None)

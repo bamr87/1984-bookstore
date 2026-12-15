@@ -1,6 +1,19 @@
 {
   "components": {
     "schemas": {
+      "AskInRequest": {
+        "properties": {
+          "question": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
       "BindingEnum": {
         "description": "* `paperback` - paperback\n* `hardcover` - hardcover\n* `mass_market` - mass_market\n* `trade_paperback` - trade_paperback\n* `library_binding` - library_binding\n* `board` - board\n* `spiral` - spiral\n* `other` - other",
         "enum": [
@@ -149,6 +162,19 @@
         ],
         "type": "object"
       },
+      "ExportInRequest": {
+        "properties": {
+          "export": {
+            "description": "An ocrmd export: `ocrmd export --format json` or `jsonl`",
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "export"
+        ],
+        "type": "object"
+      },
       "JacketConditionEnum": {
         "description": "* `new` - new\n* `fine` - fine\n* `very_good` - very_good\n* `good` - good\n* `fair` - fair\n* `poor` - poor",
         "enum": [
@@ -188,6 +214,118 @@
         "enum": [
           null
         ]
+      },
+      "OcrmdDocumentRequest": {
+        "description": "The document's catalogue entry (ocrmd's ``document.yaml``); other keys are kept with it.",
+        "properties": {
+          "author": {
+            "nullable": true
+          },
+          "isbn": {
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "slug": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "year": {
+            "nullable": true
+          }
+        },
+        "required": [
+          "slug"
+        ],
+        "type": "object"
+      },
+      "OcrmdEnvelopeRequest": {
+        "description": "What ocrmd's ``send`` posts: the page's reconciled Markdown, its provenance, the document's\ncatalogue entry, and the options the operator chose.",
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/OcrmdDocumentRequest"
+          },
+          "kind": {
+            "default": "page",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ocrmd": {
+            "maximum": 1,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "options": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/OcrmdProvenanceRequest"
+          },
+          "text": {
+            "maxLength": 500000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "ocrmd",
+          "provenance",
+          "text"
+        ],
+        "type": "object"
+      },
+      "OcrmdProvenanceRequest": {
+        "description": "Where a page sent from ocrmd came from.",
+        "properties": {
+          "agreement": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "context": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          },
+          "document": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "page": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page_id": {
+            "maxLength": 80,
+            "nullable": true,
+            "type": "string"
+          },
+          "page_label": {
+            "maxLength": 40,
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "document",
+          "page"
+        ],
+        "type": "object"
       },
       "PatchedBookPatchRequest": {
         "properties": {
@@ -952,6 +1090,57 @@
         ]
       }
     },
+    "/api/v1/ask": {
+      "post": {
+        "description": "A question answered from the catalog by the local chat model, citing the books it used (and the\npassages from their pages it drew on).",
+        "operationId": "ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AskInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AskInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/v1/books": {
       "get": {
         "operationId": "books_get",
@@ -1305,6 +1494,86 @@
         ]
       }
     },
+    "/api/v1/books/{book_id}/market": {
+      "get": {
+        "description": "GET: a book on the open market: its estimated retail value and how it was reached, the latest price\nfrom each source for each ISBN behind it, the history of those prices, and the price on its inventory\ncard. POST: ask the market sources about this book now (whatever was asked before), then value the\ncatalog again.",
+        "operationId": "book_market_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "market"
+        ]
+      },
+      "post": {
+        "description": "GET: a book on the open market: its estimated retail value and how it was reached, the latest price\nfrom each source for each ISBN behind it, the history of those prices, and the price on its inventory\ncard. POST: ask the market sources about this book now (whatever was asked before), then value the\ncatalog again.",
+        "operationId": "book_market_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "market"
+        ]
+      }
+    },
     "/api/v1/books/{book_id}/merge": {
       "post": {
         "operationId": "merge_post",
@@ -1362,6 +1631,143 @@
         ],
         "tags": [
           "books"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/pages": {
+      "get": {
+        "description": "A run of a book's pages as plain text, at most 20 at a time; `more_from` says where the next run starts.",
+        "operationId": "book_pages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A chapter's ordinal (0 is the front matter, when there is one)",
+            "in": "query",
+            "name": "chapter",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Which scanned document (text_id), when a book has several",
+            "in": "query",
+            "name": "text",
+            "schema": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "text"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/related": {
+      "get": {
+        "description": "Books in the shop near this one: shared authors, subjects and shelves, and close embeddings.",
+        "operationId": "related_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 8,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "search"
         ]
       }
     },
@@ -1462,6 +1868,169 @@
         ],
         "tags": [
           "organize"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/text": {
+      "get": {
+        "description": "GET: what is known from inside a book: each scanned document, its chapters, its copyright page.\nPOST (multipart, `export`): attach a book's scanned pages from an ocrmd export, replacing an earlier\nimport of the same document; with the Open Library mirror, its editions are ranked again.",
+        "operationId": "book_text_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "text"
+        ]
+      },
+      "post": {
+        "description": "GET: what is known from inside a book: each scanned document, its chapters, its copyright page.\nPOST (multipart, `export`): attach a book's scanned pages from an ocrmd export, replacing an earlier\nimport of the same document; with the Open Library mirror, its editions are ranked again.",
+        "operationId": "book_text_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "text"
+        ]
+      }
+    },
+    "/api/v1/books/{book_id}/text/{document}": {
+      "delete": {
+        "description": "Detach a scanned document (its pages, chapters and page embeddings) from a book.",
+        "operationId": "remove_text_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "text"
         ]
       }
     },
@@ -2350,6 +2919,86 @@
         ]
       }
     },
+    "/api/v1/integrations/ocrmd": {
+      "get": {
+        "description": "GET: ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml (with an\nAPI key) and a page's Send button files it under a book here. POST: a page from ocrmd's Send, stored\nunder the book the options (or the document's ISBN, or an earlier import of the same document) name; a\ncopyright page ranks the book's editions again.",
+        "operationId": "ocrmd_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "GET: ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml (with an\nAPI key) and a page's Send button files it under a book here. POST: a page from ocrmd's Send, stored\nunder the book the options (or the document's ISBN, or an earlier import of the same document) name; a\ncopyright page ranks the book's editions again.",
+        "operationId": "ocrmd_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrmdEnvelopeRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrmdEnvelopeRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/OcrmdEnvelopeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
     "/api/v1/locations": {
       "get": {
         "operationId": "locations_get",
@@ -2377,6 +3026,47 @@
         ],
         "tags": [
           "organize"
+        ]
+      }
+    },
+    "/api/v1/market": {
+      "get": {
+        "description": "The catalog on the open market: books valued and on what basis, the total and median value, what each\nsource priced, the `limit` books worth most, and the ones that read rare.",
+        "operationId": "market_summary_get",
+        "parameters": [
+          {
+            "description": "How many books worth most (1-200, default 20)",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "market"
         ]
       }
     },
@@ -3075,6 +3765,145 @@
               "maximum": 9999,
               "minimum": 0,
               "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/inside": {
+      "get": {
+        "description": "Pages inside the books: every word (by its English stem; quoted phrases, `or` and `-word` work), or by\nmeaning (needs `bookstore embed`). Snippets mark matched words with U+0002 and U+0003.",
+        "operationId": "search_inside_get",
+        "parameters": [
+          {
+            "description": "Only inside this book",
+            "in": "query",
+            "name": "book",
+            "schema": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "* `words` - words\n* `meaning` - meaning",
+            "in": "query",
+            "name": "mode",
+            "schema": {
+              "default": "words",
+              "enum": [
+                "words",
+                "meaning"
+              ],
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 2,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/v1/search/semantic": {
+      "get": {
+        "description": "Books by meaning: the query's embedding against every book's (needs BOOKSTORE_OLLAMA_URL and `bookstore embed`).",
+        "operationId": "semantic_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 500,
+              "minLength": 2,
+              "type": "string"
             }
           }
         ],

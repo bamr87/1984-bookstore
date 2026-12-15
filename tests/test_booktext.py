@@ -21,11 +21,9 @@ from bookstore.library import services as booktext
 from bookstore.library.models import BookChapter, BookPage, BookText, PageEmbedding
 from bookstore.mcp.tools import Tools
 
-from .fixtures_market import ai_on, edition, fake_ollama, needs, needs_command, ollama, run, search_port  # noqa: F401
+from .fixtures_market import ai_on, edition, fake_ollama, ollama, run  # noqa: F401
 
-pytestmark = pytest.mark.usefixtures("search_port")
-
-OXFORD_MP = "019250015" + isbnlib.isbn10_check_digit("019250015")    # the Oxford edition of the test mirror (tests/test_mirror.py)
+OXFORD_MP = "019250015" + isbnlib.isbn10_check_digit("019250015")    # the Oxford edition of the test mirror (tests/fixtures_intake.py)
 OXFORD_13 = isbnlib.to_isbn13(OXFORD_MP)
 OXFORD_PRINTED = f"0-19-{OXFORD_MP[3:9]}-{OXFORD_MP[9]}"
 
@@ -209,14 +207,13 @@ def test_resolve_book_by_isbn_by_title_or_asks(book):
 @pytest.fixture
 def mirror_file(tmp_path_factory):
     """The test mirror (the enrich port's), built from its tiny dumps."""
-    mirror = pytest.importorskip("bookstore.enrich.mirror", reason="needs bookstore.enrich.mirror from the enrich port")
-    dumps = pytest.importorskip("tests.test_mirror", reason="needs tests/test_mirror.py (write_dumps) from the enrich port")
+    from bookstore.enrich import mirror
+    from tests import fixtures_intake as dumps
     root = tmp_path_factory.mktemp("ol")
     mirror.build(dumps.write_dumps(root / "dumps"), root / "ol.sqlite", jobs=1, progress=lambda _: None)
     return root / "ol.sqlite"
 
 
-@needs("bookstore.enrich.editions", "enrich_book", "editions_of")
 def test_a_printed_isbn_makes_the_edition_probable_but_never_the_books_isbn(book, mirror_file):
     from bookstore.enrich import editions, mirror
 
@@ -234,7 +231,6 @@ def test_a_printed_isbn_makes_the_edition_probable_but_never_the_books_isbn(book
     assert catalog.get_book(book)["isbn13"] is None                                  # a person confirms it
 
 
-@needs("bookstore.enrich.editions", "publisher_printed")
 def test_publisher_printed_reads_the_house_not_house_words():
     from bookstore.enrich import editions
 
@@ -323,7 +319,6 @@ def test_the_text_api_is_staff_only(anon, book):
     assert anon.post("/api/v1/integrations/ocrmd", envelope(2, COPYRIGHT), format="json").status_code == 401
 
 
-@needs("bookstore.enrich.editions", "enrich_book", "editions_of")
 def test_a_copyright_page_ranks_the_editions_again(api, book, mirror_file, settings):
     from bookstore.enrich.editions import editions_of
 
@@ -392,7 +387,6 @@ def test_cli_text_import_show_read_search_and_remove(run, book, tmp_path, settin
     assert run("text", "remove", str(book), "mansfield")[0] == 1
 
 
-@needs_command("show")
 def test_cli_show_lists_the_text_inside(run, book):
     booktext.attach(book, booktext.from_json(ocrmd_json()))
     assert "inside: 7 page(s)" in run("show", str(book))[1]

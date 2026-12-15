@@ -16,9 +16,7 @@ from bookstore.market import services as market
 from bookstore.market.models import MarketIsbn, MarketQuote
 from bookstore.mcp.tools import Tools
 
-from .fixtures_market import card, edition, editions_port, market_on, needs, needs_command, route, run, search_port  # noqa: F401
-
-pytestmark = pytest.mark.usefixtures("search_port")
+from .fixtures_market import card, edition, editions_port, market_on, run  # noqa: F401
 
 PROBABLE = "9780345272584"   # the edition a card points to
 OTHER = "9780345253439"      # another ranked edition
@@ -191,7 +189,6 @@ def test_an_answer_with_a_nul_character_is_kept_without_it():
     assert MarketQuote.objects.get().raw == {"items": [{"title": "Sailing Ships"}]}
 
 
-@needs("bookstore.catalog.search", "parse")
 def test_search_filters_and_ranks_by_value():
     from bookstore.catalog import search
 
@@ -227,8 +224,6 @@ def test_the_market_api_is_staff_only(anon, shop):
     assert anon.get("/api/v1/market").status_code == 401
 
 
-@pytest.mark.skipif(not (route("/api/v1/search") and route("/api/v1/analytics/summary") and route("/api/v1/exports/books.csv")),
-                    reason="needs the search, analytics and exports endpoints from other areas' ports")
 def test_api_search_analytics_and_exports_carry_the_value(api, market_on, shop, offers):
     book = shop["lotr"]
     api.post(f"/api/v1/books/{book}/market")
@@ -275,7 +270,6 @@ def test_mcp_tools_give_values_and_the_prices_behind_them(shop_settings, priced_
     assert "Valued: 1 books, 1 of them" in tools.about()
 
 
-@needs("bookstore.catalog.search", "parse")
 def test_mcp_shop_search_filters_by_value(shop_settings, priced_fellowship):
     assert Tools(shop_settings).shop_search("value:5-")["books"][0]["value_cents"] == 706
 
@@ -306,7 +300,6 @@ def test_cli_market_collect_asks_the_sources(run, market_on, shop, offers):
     assert code == 1 and "no book 999999" in out
 
 
-@needs_command("report")
 def test_cli_report_summary_counts_the_valued_books(run, priced_fellowship):
     assert "1 books valued, 1 from market prices" in run("report", "summary")[1]
 
@@ -397,14 +390,11 @@ def test_every_book_carries_the_base_price_and_a_total(shop_settings, http, shop
     assert [(s["source"], s["asked"], s["found"], s["quotes"]) for s in sources] == [("betterworldbooks", 5, 5, 5)]
 
 
-@needs("bookstore.analytics.services", "summary")
-@needs("bookstore.catalog.search", "parse")
-@needs("bookstore.catalog.transfer", "export_books")
 def test_the_total_reaches_analytics_search_and_the_csv_export(shop_settings, http, shop, offers):
     import io
 
     from bookstore.analytics import services as analytics
-    from bookstore.catalog import search, transfer
+    from bookstore.catalog import exports, search
 
     market.collect(market.Market(shop_settings, client=http))
     totals = market.summary()
@@ -412,5 +402,5 @@ def test_the_total_reaches_analytics_search_and_the_csv_export(shop_settings, ht
     item = search.search(search.parse("fellowship"))["items"][0]
     assert (item["base_cents"], item["total_cents"]) == (1984, 2690)
     out = io.StringIO()
-    transfer.export_books(out)
+    exports.export_books(out)
     assert "base_price,total" in out.getvalue().splitlines()[0] and "7.06,edition,medium,19.84,26.90" in out.getvalue()
