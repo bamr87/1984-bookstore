@@ -1,1062 +1,480 @@
 {
   "components": {
     "schemas": {
-      "AcceptIn": {
-        "properties": {
-          "authors": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Authors"
-          },
-          "candidate": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Candidate"
-          },
-          "isbn": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Isbn"
-          },
-          "receive": {
-            "anyOf": [
-              {
-                "maximum": 500.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Receive"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "title": "AcceptIn",
-        "type": "object"
-      },
-      "AskBody": {
-        "properties": {
-          "question": {
-            "maxLength": 1000,
-            "minLength": 3,
-            "title": "Question",
-            "type": "string"
-          }
-        },
-        "required": [
-          "question"
+      "BindingEnum": {
+        "description": "* `paperback` - paperback\n* `hardcover` - hardcover\n* `mass_market` - mass_market\n* `trade_paperback` - trade_paperback\n* `library_binding` - library_binding\n* `board` - board\n* `spiral` - spiral\n* `other` - other",
+        "enum": [
+          "paperback",
+          "hardcover",
+          "mass_market",
+          "trade_paperback",
+          "library_binding",
+          "board",
+          "spiral",
+          "other"
         ],
-        "title": "AskBody",
-        "type": "object"
+        "type": "string"
       },
-      "Body_import_text_api_v1_books__book_id__text_post": {
-        "properties": {
-          "export": {
-            "contentMediaType": "application/octet-stream",
-            "description": "An ocrmd export: `ocrmd export --format json` or `jsonl`",
-            "format": "binary",
-            "title": "Export",
-            "type": "string"
-          }
-        },
-        "required": [
-          "export"
-        ],
-        "title": "Body_import_text_api_v1_books__book_id__text_post",
-        "type": "object"
-      },
-      "Body_scan_image_api_v1_scans_image_post": {
-        "properties": {
-          "condition": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Condition"
-          },
-          "image": {
-            "contentMediaType": "application/octet-stream",
-            "format": "binary",
-            "title": "Image",
-            "type": "string"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
-          },
-          "price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price"
-          },
-          "receive": {
-            "default": 0,
-            "title": "Receive",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "image"
-        ],
-        "title": "Body_scan_image_api_v1_scans_image_post",
-        "type": "object"
-      },
-      "BookIn": {
+      "BookInRequest": {
         "properties": {
           "authors": {
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 20,
-            "title": "Authors",
             "type": "array"
           },
           "binding": {
-            "anyOf": [
+            "nullable": true,
+            "oneOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/BindingEnum"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/NullEnum"
               }
-            ],
-            "title": "Binding"
+            ]
           },
           "description": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
+            "maxLength": 20000,
+            "nullable": true,
+            "type": "string"
           },
           "isbn": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Isbn"
+            "maxLength": 40,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
+            "maxLength": 20,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
           "pages": {
-            "anyOf": [
-              {
-                "maximum": 100000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pages"
+            "maximum": 100000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           },
           "published_year": {
-            "anyOf": [
-              {
-                "maximum": 2100.0,
-                "minimum": 1400.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published Year"
+            "maximum": 2100,
+            "minimum": 1400,
+            "nullable": true,
+            "type": "integer"
           },
           "publisher": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publisher"
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
           },
           "subjects": {
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 40,
-            "title": "Subjects",
             "type": "array"
           },
           "subtitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subtitle"
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
           },
           "title": {
             "maxLength": 500,
             "minLength": 1,
-            "title": "Title",
             "type": "string"
           }
         },
         "required": [
           "title"
         ],
-        "title": "BookIn",
         "type": "object"
       },
-      "BookPatch": {
-        "properties": {
-          "authors": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 20,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Authors"
-          },
-          "binding": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Binding"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "isbn": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Isbn"
-          },
-          "language": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Language"
-          },
-          "pages": {
-            "anyOf": [
-              {
-                "maximum": 100000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pages"
-          },
-          "published_year": {
-            "anyOf": [
-              {
-                "maximum": 2100.0,
-                "minimum": 1400.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published Year"
-          },
-          "publisher": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Publisher"
-          },
-          "subjects": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 40,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subjects"
-          },
-          "subtitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Subtitle"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "verified": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verified"
-          }
-        },
-        "title": "BookPatch",
-        "type": "object"
-      },
-      "BulkAcceptIn": {
-        "properties": {
-          "apply": {
-            "default": false,
-            "title": "Apply",
-            "type": "boolean"
-          },
-          "limit": {
-            "anyOf": [
-              {
-                "maximum": 5000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Limit"
-          },
-          "min_score": {
-            "maximum": 1.0,
-            "minimum": 0.5,
-            "title": "Min Score",
-            "type": "number"
-          }
-        },
-        "required": [
-          "min_score"
+      "ChannelEnum": {
+        "description": "* `store` - store\n* `web` - web\n* `shopify` - shopify\n* `ebay` - ebay\n* `abebooks` - abebooks\n* `biblio` - biblio\n* `other` - other",
+        "enum": [
+          "store",
+          "web",
+          "shopify",
+          "ebay",
+          "abebooks",
+          "biblio",
+          "other"
         ],
-        "title": "BulkAcceptIn",
-        "type": "object"
+        "type": "string"
       },
-      "CollectionBooksIn": {
+      "CollectionBooksInRequest": {
         "properties": {
           "book_ids": {
             "items": {
+              "maxLength": 20,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 500,
             "minItems": 1,
-            "title": "Book Ids",
             "type": "array"
           }
         },
         "required": [
           "book_ids"
         ],
-        "title": "CollectionBooksIn",
         "type": "object"
       },
-      "CollectionIn": {
+      "CollectionInRequest": {
         "properties": {
           "description": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
           },
           "name": {
             "maxLength": 200,
             "minLength": 1,
-            "title": "Name",
             "type": "string"
+          },
+          "public": {
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "required": [
           "name"
         ],
-        "title": "CollectionIn",
         "type": "object"
       },
-      "CopyPatch": {
-        "properties": {
-          "condition": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Condition"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
-          },
-          "price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price"
-          }
-        },
-        "title": "CopyPatch",
-        "type": "object"
+      "JacketConditionEnum": {
+        "description": "* `new` - new\n* `fine` - fine\n* `very_good` - very_good\n* `good` - good\n* `fair` - fair\n* `poor` - poor",
+        "enum": [
+          "new",
+          "fine",
+          "very_good",
+          "good",
+          "fair",
+          "poor"
+        ],
+        "type": "string"
       },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
-        "type": "object"
-      },
-      "MergeIn": {
+      "MergeInRequest": {
         "properties": {
           "drop_id": {
-            "title": "Drop Id",
+            "maxLength": 20,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
           "drop_id"
         ],
-        "title": "MergeIn",
         "type": "object"
       },
-      "NoteIn": {
+      "NoteInRequest": {
         "properties": {
           "note": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "title": "NoteIn",
-        "type": "object"
-      },
-      "OcrmdDocument": {
-        "additionalProperties": true,
-        "properties": {
-          "author": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Author"
-          },
-          "isbn": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Isbn"
-          },
-          "slug": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "year": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Year"
-          }
-        },
-        "required": [
-          "slug"
-        ],
-        "title": "OcrmdDocument",
-        "type": "object"
-      },
-      "OcrmdEnvelope": {
-        "additionalProperties": true,
-        "description": "What ocrmd's ``send`` posts: the page's reconciled Markdown, its provenance, the document's\ncatalogue entry, and the options the operator chose.",
-        "properties": {
-          "document": {
-            "$ref": "#/components/schemas/OcrmdDocument"
-          },
-          "kind": {
-            "default": "page",
-            "maxLength": 20,
-            "title": "Kind",
-            "type": "string"
-          },
-          "ocrmd": {
-            "maximum": 1.0,
-            "minimum": 1.0,
-            "title": "Ocrmd",
-            "type": "integer"
-          },
-          "options": {
-            "additionalProperties": true,
-            "title": "Options",
-            "type": "object"
-          },
-          "provenance": {
-            "$ref": "#/components/schemas/OcrmdProvenance"
-          },
-          "text": {
-            "maxLength": 500000,
-            "title": "Text",
+            "maxLength": 500,
+            "nullable": true,
             "type": "string"
           }
         },
-        "required": [
-          "ocrmd",
-          "text",
-          "provenance",
-          "document"
-        ],
-        "title": "OcrmdEnvelope",
         "type": "object"
       },
-      "OcrmdProvenance": {
-        "additionalProperties": true,
-        "description": "Where a page sent from ocrmd came from (its destination contract, envelope version 1).",
-        "properties": {
-          "agreement": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Agreement"
-          },
-          "context": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context"
-          },
-          "document": {
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Document",
-            "type": "string"
-          },
-          "page": {
-            "maximum": 1000000.0,
-            "minimum": 0.0,
-            "title": "Page",
-            "type": "integer"
-          },
-          "page_id": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page Id"
-          },
-          "page_label": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Page Label"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Status"
-          }
-        },
-        "required": [
-          "document",
-          "page"
-        ],
-        "title": "OcrmdProvenance",
-        "type": "object"
+      "NullEnum": {
+        "enum": [
+          null
+        ]
       },
-      "ReceiveIn": {
-        "properties": {
-          "condition": {
-            "default": "good",
-            "title": "Condition",
-            "type": "string"
-          },
-          "cost": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost"
-          },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price"
-          },
-          "quantity": {
-            "default": 1,
-            "maximum": 500.0,
-            "minimum": 1.0,
-            "title": "Quantity",
-            "type": "integer"
-          }
-        },
-        "title": "ReceiveIn",
-        "type": "object"
-      },
-      "ScanIn": {
+      "PatchedBookPatchRequest": {
         "properties": {
           "authors": {
             "items": {
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 20,
-            "title": "Authors",
             "type": "array"
           },
-          "code": {
-            "anyOf": [
+          "binding": {
+            "nullable": true,
+            "oneOf": [
               {
-                "maxLength": 40,
-                "type": "string"
+                "$ref": "#/components/schemas/BindingEnum"
               },
               {
-                "type": "null"
+                "$ref": "#/components/schemas/NullEnum"
               }
-            ],
-            "description": "An ISBN or a barcode payload",
-            "title": "Code"
+            ]
           },
-          "condition": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Condition"
+          "description": {
+            "maxLength": 20000,
+            "nullable": true,
+            "type": "string"
           },
-          "cost": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cost"
+          "isbn": {
+            "maxLength": 40,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
-          "location": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Location"
+          "language": {
+            "maxLength": 20,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
           },
-          "price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price"
-          },
-          "receive": {
-            "default": 0,
-            "maximum": 500.0,
-            "minimum": 0.0,
-            "title": "Receive",
+          "pages": {
+            "maximum": 100000,
+            "minimum": 1,
+            "nullable": true,
             "type": "integer"
           },
+          "published_year": {
+            "maximum": 2100,
+            "minimum": 1400,
+            "nullable": true,
+            "type": "integer"
+          },
+          "publisher": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "subtitle": {
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
           "title": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
           }
         },
-        "title": "ScanIn",
         "type": "object"
       },
-      "SellIn": {
+      "PatchedCopyPatchRequest": {
         "properties": {
-          "channel": {
-            "default": "store",
-            "maxLength": 40,
-            "title": "Channel",
+          "condition": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "condition_notes": {
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "first_edition": {
+            "type": "boolean"
+          },
+          "jacket_condition": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JacketConditionEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "location": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "nullable": true,
             "type": "string"
           },
           "price": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Price"
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "weight_grams": {
+            "maximum": 50000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
           }
         },
-        "title": "SellIn",
         "type": "object"
       },
-      "TagsIn": {
+      "ReceiveInRequest": {
+        "properties": {
+          "condition": {
+            "default": "good",
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "condition_notes": {
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "cost": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "first_edition": {
+            "type": "boolean"
+          },
+          "jacket_condition": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JacketConditionEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "location": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 2000,
+            "nullable": true,
+            "type": "string"
+          },
+          "price": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "weight_grams": {
+            "maximum": 50000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SellInRequest": {
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelEnum"
+              }
+            ],
+            "default": "store"
+          },
+          "price": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TagsInRequest": {
         "properties": {
           "tags": {
             "items": {
+              "maxLength": 100,
+              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 20,
+            "maxItems": 50,
             "minItems": 1,
-            "title": "Tags",
             "type": "array"
           }
         },
         "required": [
           "tags"
         ],
-        "title": "TagsIn",
         "type": "object"
       },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
-      },
-      "WithdrawIn": {
+      "WithdrawInRequest": {
         "properties": {
           "reason": {
             "maxLength": 500,
             "minLength": 1,
-            "title": "Reason",
             "type": "string"
           }
         },
         "required": [
           "reason"
         ],
-        "title": "WithdrawIn",
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "cookieAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
       }
     }
   },
   "info": {
-    "title": "1984 Bookstore",
-    "version": "0.1.0"
+    "description": "Catalog, inventory, intake, market, library and sales. Ids are strings; money goes in as text and comes out as *_cents.",
+    "title": "1984 Bookstore API",
+    "version": "0.2.0"
   },
-  "openapi": "3.1.0",
+  "openapi": "3.0.3",
   "paths": {
     "/api/v1/analytics/aging": {
       "get": {
-        "operationId": "a_aging_api_v1_analytics_aging_get",
+        "description": "In-stock copies by how long they have been on the shelf.",
+        "operationId": "analytics_aging_retrieve",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": ""
           }
         },
-        "summary": "A Aging",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1064,27 +482,36 @@
     },
     "/api/v1/analytics/breakdown": {
       "get": {
-        "operationId": "a_breakdown_api_v1_analytics_breakdown_get",
+        "description": "Titles, in-stock copies, stock value, units sold and market value, grouped by one dimension.",
+        "operationId": "analytics_breakdown_retrieve",
         "parameters": [
           {
+            "description": "* `subject` - subject\n* `author` - author\n* `location` - location\n* `condition` - condition\n* `decade` - decade\n* `binding` - binding\n* `publisher` - publisher\n* `source` - source",
             "in": "query",
             "name": "by",
-            "required": false,
             "schema": {
               "default": "subject",
-              "title": "By",
+              "enum": [
+                "subject",
+                "author",
+                "location",
+                "condition",
+                "decade",
+                "binding",
+                "publisher",
+                "source"
+              ],
+              "minLength": 1,
               "type": "string"
             }
           },
           {
             "in": "query",
             "name": "limit",
-            "required": false,
             "schema": {
               "default": 25,
               "maximum": 200,
               "minimum": 1,
-              "title": "Limit",
               "type": "integer"
             }
           }
@@ -1093,23 +520,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "A Breakdown",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1117,28 +541,34 @@
     },
     "/api/v1/analytics/sales": {
       "get": {
-        "operationId": "a_sales_api_v1_analytics_sales_get",
+        "description": "Units, revenue and margin per period, oldest first. Cancelled orders and returned copies are not sales.",
+        "operationId": "analytics_sales_retrieve",
         "parameters": [
           {
-            "in": "query",
-            "name": "period",
-            "required": false,
-            "schema": {
-              "default": "month",
-              "title": "Period",
-              "type": "string"
-            }
-          },
-          {
+            "description": "The latest periods with a sale",
             "in": "query",
             "name": "limit",
-            "required": false,
             "schema": {
               "default": 24,
               "maximum": 366,
               "minimum": 1,
-              "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "description": "A week is an ISO 8601 week\n\n* `day` - day\n* `week` - week\n* `month` - month\n* `year` - year",
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "default": "month",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "minLength": 1,
+              "type": "string"
             }
           }
         ],
@@ -1146,23 +576,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "A Sales",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1170,17 +597,16 @@
     },
     "/api/v1/analytics/sell-through": {
       "get": {
-        "operationId": "a_sell_through_api_v1_analytics_sell_through_get",
+        "description": "Per subject, the share of copies sold: sold / (sold + in stock).",
+        "operationId": "analytics_sell_through_retrieve",
         "parameters": [
           {
             "in": "query",
             "name": "limit",
-            "required": false,
             "schema": {
               "default": 25,
               "maximum": 200,
               "minimum": 1,
-              "title": "Limit",
               "type": "integer"
             }
           }
@@ -1189,23 +615,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "A Sell Through",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1213,28 +636,26 @@
     },
     "/api/v1/analytics/slow-movers": {
       "get": {
-        "operationId": "a_slow_api_v1_analytics_slow_movers_get",
+        "description": "In-stock copies older than `days`, oldest first: candidates for a markdown or the bargain cart.",
+        "operationId": "analytics_slow_movers_retrieve",
         "parameters": [
           {
+            "description": "On the shelf at least this long",
             "in": "query",
             "name": "days",
-            "required": false,
             "schema": {
               "default": 180,
               "minimum": 1,
-              "title": "Days",
               "type": "integer"
             }
           },
           {
             "in": "query",
             "name": "limit",
-            "required": false,
             "schema": {
               "default": 25,
               "maximum": 200,
               "minimum": 1,
-              "title": "Limit",
               "type": "integer"
             }
           }
@@ -1243,23 +664,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "A Slow",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1267,18 +685,26 @@
     },
     "/api/v1/analytics/summary": {
       "get": {
-        "operationId": "a_summary_api_v1_analytics_summary_get",
+        "description": "Stock, value, sales, intake, the market and catalog quality at a glance.",
+        "operationId": "analytics_summary_retrieve",
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": ""
           }
         },
-        "summary": "A Summary",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
@@ -1286,34 +712,25 @@
     },
     "/api/v1/analytics/top-sellers": {
       "get": {
-        "operationId": "a_top_api_v1_analytics_top_sellers_get",
+        "description": "The books that sold the most copies, then the most money.",
+        "operationId": "analytics_top_sellers_retrieve",
         "parameters": [
           {
+            "description": "Sold in the last this many days (default: ever)",
             "in": "query",
             "name": "days",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Days"
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {
             "in": "query",
             "name": "limit",
-            "required": false,
             "schema": {
               "default": 10,
               "maximum": 100,
               "minimum": 1,
-              "title": "Limit",
               "type": "integer"
             }
           }
@@ -1322,159 +739,74 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "A Top",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "analytics"
         ]
       }
     },
-    "/api/v1/ask": {
-      "post": {
-        "description": "A question answered from the catalog by the local chat model, citing the books it used.",
-        "operationId": "ask_api_v1_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AskBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Ask",
-        "tags": [
-          "search"
-        ]
-      }
-    },
     "/api/v1/books": {
       "get": {
-        "operationId": "list_books_api_v1_books_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
+        "operationId": "books_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "List Books",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
       },
       "post": {
-        "operationId": "create_book_api_v1_books_post",
+        "operationId": "books_create",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BookIn"
+                "$ref": "#/components/schemas/BookInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BookInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/BookInRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+          "200": {
+            "description": "No response body"
           }
         },
-        "summary": "Create Book",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
@@ -1482,85 +814,65 @@
     },
     "/api/v1/books/{book_id}": {
       "delete": {
-        "operationId": "delete_book_api_v1_books__book_id__delete",
+        "operationId": "books_destroy",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
         ],
         "responses": {
           "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Delete Book",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
       },
       "get": {
-        "operationId": "get_book_api_v1_books__book_id__get",
+        "operationId": "books_retrieve_2",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Get Book",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
       },
       "patch": {
-        "operationId": "patch_book_api_v1_books__book_id__patch",
+        "operationId": "books_partial_update",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
@@ -1569,33 +881,31 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BookPatch"
+                "$ref": "#/components/schemas/PatchedBookPatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedBookPatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedBookPatchRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Patch Book",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
@@ -1603,14 +913,13 @@
     },
     "/api/v1/books/{book_id}/copies": {
       "post": {
-        "operationId": "receive_copies_api_v1_books__book_id__copies_post",
+        "operationId": "books_copies_create",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
@@ -1619,230 +928,73 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReceiveIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
+                "$ref": "#/components/schemas/ReceiveInRequest"
               }
             },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveInRequest"
               }
             },
-            "description": "Validation Error"
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveInRequest"
+              }
+            }
           }
         },
-        "summary": "Receive Copies",
-        "tags": [
-          "inventory"
-        ]
-      }
-    },
-    "/api/v1/books/{book_id}/editions/{edition_id}/confirm": {
-      "post": {
-        "description": "A person confirms one of the book's ranked editions: it becomes the book's ISBN, publisher and year.",
-        "operationId": "confirm_edition_api_v1_books__book_id__editions__edition_id__confirm_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "edition_id",
-            "required": true,
-            "schema": {
-              "title": "Edition Id",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Confirm Edition",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
-          "books"
+          "inventory"
         ]
       }
     },
     "/api/v1/books/{book_id}/history": {
       "get": {
-        "operationId": "book_history_api_v1_books__book_id__history_get",
+        "operationId": "books_history_retrieve",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Book History",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
       }
     },
-    "/api/v1/books/{book_id}/market": {
-      "get": {
-        "description": "A book on the open market: its estimated retail value and how it was reached, the latest price from\neach source for each ISBN behind it, the history of those prices, and the price on its inventory card.",
-        "operationId": "book_market_api_v1_books__book_id__market_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Book Market",
-        "tags": [
-          "market"
-        ]
-      },
-      "post": {
-        "description": "Ask the market sources about this book now (whatever was asked before), then value the catalog again.",
-        "operationId": "refresh_market_api_v1_books__book_id__market_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Refresh Market",
-        "tags": [
-          "market"
-        ]
-      }
-    },
     "/api/v1/books/{book_id}/merge": {
       "post": {
-        "operationId": "merge_api_v1_books__book_id__merge_post",
+        "operationId": "books_merge_create",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
@@ -1851,7 +1003,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MergeIn"
+                "$ref": "#/components/schemas/MergeInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeInRequest"
               }
             }
           },
@@ -1859,217 +1021,28 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Merge",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
       }
     },
-    "/api/v1/books/{book_id}/pages": {
-      "get": {
-        "description": "A run of a book's pages as plain text, at most 20 at a time; `more_from` says where the next run starts.",
-        "operationId": "book_pages_api_v1_books__book_id__pages_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "start",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "in": "query",
-            "name": "end",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
-            "description": "A chapter's ordinal (0 is the front matter, when there is one)",
-            "in": "query",
-            "name": "chapter",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "A chapter's ordinal (0 is the front matter, when there is one)",
-              "title": "Chapter"
-            }
-          },
-          {
-            "description": "Which scanned document (text_id), when a book has several",
-            "in": "query",
-            "name": "text",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Which scanned document (text_id), when a book has several",
-              "title": "Text"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 20,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Book Pages",
-        "tags": [
-          "text"
-        ]
-      }
-    },
-    "/api/v1/books/{book_id}/related": {
-      "get": {
-        "description": "Books in the shop near this one: shared authors, subjects and shelves, and close embeddings.",
-        "operationId": "related_api_v1_books__book_id__related_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 8,
-              "maximum": 50,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Related",
-        "tags": [
-          "search"
-        ]
-      }
-    },
     "/api/v1/books/{book_id}/tags": {
       "post": {
-        "operationId": "add_tags_api_v1_books__book_id__tags_post",
+        "operationId": "books_tags_create",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           }
@@ -2078,7 +1051,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TagsIn"
+                "$ref": "#/components/schemas/TagsInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsInRequest"
               }
             }
           },
@@ -2086,25 +1069,14 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Add Tags",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -2112,14 +1084,13 @@
     },
     "/api/v1/books/{book_id}/tags/{tag}": {
       "delete": {
-        "operationId": "remove_tag_api_v1_books__book_id__tags__tag__delete",
+        "operationId": "books_tags_destroy",
         "parameters": [
           {
             "in": "path",
             "name": "book_id",
             "required": true,
             "schema": {
-              "title": "Book Id",
               "type": "string"
             }
           },
@@ -2128,469 +1099,206 @@
             "name": "tag",
             "required": true,
             "schema": {
-              "title": "Tag",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Remove Tag",
-        "tags": [
-          "organize"
-        ]
-      }
-    },
-    "/api/v1/books/{book_id}/text": {
-      "get": {
-        "description": "What is known from inside a book: each scanned document, its chapters, its copyright page.",
-        "operationId": "book_text_api_v1_books__book_id__text_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Book Text",
-        "tags": [
-          "text"
-        ]
-      },
-      "post": {
-        "description": "Attach a book's scanned pages from an ocrmd export, replacing an earlier import of the same document.",
-        "operationId": "import_text_api_v1_books__book_id__text_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_import_text_api_v1_books__book_id__text_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Import Text",
-        "tags": [
-          "text"
-        ]
-      }
-    },
-    "/api/v1/books/{book_id}/text/{document}": {
-      "delete": {
-        "operationId": "remove_text_api_v1_books__book_id__text__document__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "book_id",
-            "required": true,
-            "schema": {
-              "title": "Book Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "document",
-            "required": true,
-            "schema": {
-              "title": "Document",
               "type": "string"
             }
           }
         ],
         "responses": {
           "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Remove Text",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
-          "text"
+          "organize"
         ]
       }
     },
     "/api/v1/browse": {
       "get": {
-        "description": "The catalog's facets with book counts, among the books the filters leave (the whole catalog with none):\nsections, subjects, authors, publishers, decades, collections, bindings, market-value bands, and how many\nbooks are in stock, have a cover and were priced by the market.",
-        "operationId": "browse_api_v1_browse_get",
+        "description": "The catalog's facets with book counts, among the books the filters leave (the whole catalog with none):\nsections, subjects, authors, publishers, decades, collections, bindings, market-value bands, and how many\nbooks are in stock, have a cover, were priced by the market and read rare or scarce.",
+        "operationId": "browse_retrieve",
         "parameters": [
           {
-            "description": "Values per facet, most books first",
+            "description": "Every word in the book's authors, as a prefix",
             "in": "query",
-            "name": "limit",
-            "required": false,
+            "name": "author",
             "schema": {
-              "default": 60,
-              "description": "Values per facet, most books first",
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
-            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
+            "description": "`unknown`: no binding recorded\n\n* `paperback` - paperback\n* `hardcover` - hardcover\n* `mass_market` - mass_market\n* `trade_paperback` - trade_paperback\n* `library_binding` - library_binding\n* `board` - board\n* `spiral` - spiral\n* `other` - other\n* `unknown` - unknown",
             "in": "query",
-            "name": "q",
-            "required": false,
+            "name": "binding",
             "schema": {
-              "default": "",
-              "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
-              "title": "Q",
+              "enum": [
+                "paperback",
+                "hardcover",
+                "mass_market",
+                "trade_paperback",
+                "library_binding",
+                "board",
+                "spiral",
+                "other",
+                "unknown"
+              ],
+              "minLength": 1,
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "author",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Author"
-            }
-          },
-          {
-            "in": "query",
-            "name": "subject",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subject"
-            }
-          },
-          {
-            "description": "A tag; the inventory cards' shelf sections are tags",
-            "in": "query",
-            "name": "tag",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "A tag; the inventory cards' shelf sections are tags",
-              "title": "Tag"
-            }
-          },
-          {
-            "description": "A shelf path: books with a copy there or below it",
-            "in": "query",
-            "name": "location",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "A shelf path: books with a copy there or below it",
-              "title": "Location"
-            }
-          },
-          {
-            "in": "query",
             "name": "collection",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Collection"
-            }
-          },
-          {
-            "in": "query",
-            "name": "publisher",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Publisher"
-            }
-          },
-          {
-            "description": "`unknown`: no binding recorded",
-            "in": "query",
-            "name": "binding",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "paperback",
-                    "hardcover",
-                    "unknown"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`unknown`: no binding recorded",
-              "title": "Binding"
-            }
-          },
-          {
-            "description": "First published in or after",
-            "in": "query",
-            "name": "year_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9999,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "First published in or after",
-              "title": "Year From"
-            }
-          },
-          {
-            "description": "First published in or before",
-            "in": "query",
-            "name": "year_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9999,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "First published in or before",
-              "title": "Year To"
-            }
-          },
-          {
-            "description": "Market value at least this, in cents (a value from similar books is none)",
-            "in": "query",
-            "name": "value_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Market value at least this, in cents (a value from similar books is none)",
-              "title": "Value From"
-            }
-          },
-          {
-            "description": "Market value at most this, in cents",
-            "in": "query",
-            "name": "value_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Market value at most this, in cents",
-              "title": "Value To"
-            }
-          },
-          {
-            "in": "query",
-            "name": "in_stock",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "In Stock",
-              "type": "boolean"
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
             "description": "`true`: with a cover image; `false`: without",
             "in": "query",
             "name": "cover",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`true`: with a cover image; `false`: without",
-              "title": "Cover"
+              "nullable": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only books with a copy in stock",
+            "in": "query",
+            "name": "in_stock",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Values per facet, most books first",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 60,
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A shelf path: books with a copy there or below it",
+            "in": "query",
+            "name": "location",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
             "description": "`true`: valued from market prices; `false`: not",
             "in": "query",
             "name": "priced",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`true`: valued from market prices; `false`: not",
-              "title": "Priced"
+              "nullable": true,
+              "type": "boolean"
             }
           },
           {
-            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+            "description": "Every word in the book's publisher, as a prefix",
+            "in": "query",
+            "name": "publisher",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock rarity:rare",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)\n\n* `rare` - rare\n* `scarce` - scarce",
             "in": "query",
             "name": "rarity",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "rare",
-                    "scarce"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "rare",
+                "scarce"
               ],
-              "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
-              "title": "Rarity"
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Every word in the book's subjects, as a prefix",
+            "in": "query",
+            "name": "subject",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "A tag; the inventory cards' shelf sections are tags",
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Market value at least this, in cents (a value from similar books is none)",
+            "in": "query",
+            "name": "value_from",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Market value at most this, in cents",
+            "in": "query",
+            "name": "value_to",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "First published in or after",
+            "in": "query",
+            "name": "year_from",
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "First published in or before",
+            "in": "query",
+            "name": "year_to",
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -2598,23 +1306,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "Browse",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "search"
         ]
@@ -2622,55 +1327,53 @@
     },
     "/api/v1/collections": {
       "get": {
-        "operationId": "collections_api_v1_collections_get",
+        "operationId": "collections_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+            "description": "No response body"
           }
         },
-        "summary": "Collections",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
       },
       "post": {
-        "operationId": "create_collection_api_v1_collections_post",
+        "operationId": "collections_create",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CollectionIn"
+                "$ref": "#/components/schemas/CollectionInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionInRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+          "200": {
+            "description": "No response body"
           }
         },
-        "summary": "Create Collection",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -2678,39 +1381,27 @@
     },
     "/api/v1/collections/{name}": {
       "get": {
-        "operationId": "get_collection_api_v1_collections__name__get",
+        "operationId": "collections_retrieve_2",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
             "schema": {
-              "title": "Name",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Get Collection",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -2718,14 +1409,13 @@
     },
     "/api/v1/collections/{name}/books": {
       "post": {
-        "operationId": "add_collection_books_api_v1_collections__name__books_post",
+        "operationId": "collections_books_create",
         "parameters": [
           {
             "in": "path",
             "name": "name",
             "required": true,
             "schema": {
-              "title": "Name",
               "type": "string"
             }
           }
@@ -2734,7 +1424,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CollectionBooksIn"
+                "$ref": "#/components/schemas/CollectionBooksInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBooksInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionBooksInRequest"
               }
             }
           },
@@ -2742,25 +1442,14 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Add Collection Books",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -2768,106 +1457,17 @@
     },
     "/api/v1/copies": {
       "get": {
-        "operationId": "list_copies_api_v1_copies_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "in": "query",
-            "name": "location",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Location"
-            }
-          },
-          {
-            "in": "query",
-            "name": "book_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Book Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
+        "operationId": "copies_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "List Copies",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -2875,52 +1475,39 @@
     },
     "/api/v1/copies/{ref}": {
       "get": {
-        "operationId": "get_copy_api_v1_copies__ref__get",
+        "operationId": "copies_retrieve_2",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Get Copy",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
       },
       "patch": {
-        "operationId": "patch_copy_api_v1_copies__ref__patch",
+        "operationId": "copies_partial_update",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
@@ -2929,33 +1516,31 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CopyPatch"
+                "$ref": "#/components/schemas/PatchedCopyPatchRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedCopyPatchRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedCopyPatchRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Patch Copy",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -2963,39 +1548,27 @@
     },
     "/api/v1/copies/{ref}/release": {
       "post": {
-        "operationId": "release_api_v1_copies__ref__release_post",
+        "operationId": "copies_release_create",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Release",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3003,14 +1576,13 @@
     },
     "/api/v1/copies/{ref}/reserve": {
       "post": {
-        "operationId": "reserve_api_v1_copies__ref__reserve_post",
+        "operationId": "copies_reserve_create",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
@@ -3019,33 +1591,31 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteIn"
+                "$ref": "#/components/schemas/NoteInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteInRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Reserve",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3053,39 +1623,27 @@
     },
     "/api/v1/copies/{ref}/return": {
       "post": {
-        "operationId": "return_copy_api_v1_copies__ref__return_post",
+        "operationId": "copies_return_create",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Return Copy",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3093,14 +1651,13 @@
     },
     "/api/v1/copies/{ref}/sell": {
       "post": {
-        "operationId": "sell_api_v1_copies__ref__sell_post",
+        "operationId": "copies_sell_create",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
@@ -3109,33 +1666,31 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SellIn"
+                "$ref": "#/components/schemas/SellInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SellInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SellInRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Sell",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3143,14 +1698,13 @@
     },
     "/api/v1/copies/{ref}/withdraw": {
       "post": {
-        "operationId": "withdraw_api_v1_copies__ref__withdraw_post",
+        "operationId": "copies_withdraw_create",
         "parameters": [
           {
             "in": "path",
             "name": "ref",
             "required": true,
             "schema": {
-              "title": "Ref",
               "type": "string"
             }
           }
@@ -3159,7 +1713,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WithdrawIn"
+                "$ref": "#/components/schemas/WithdrawInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawInRequest"
               }
             }
           },
@@ -3167,25 +1731,14 @@
         },
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Withdraw",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3193,18 +1746,17 @@
     },
     "/api/v1/duplicates": {
       "get": {
-        "operationId": "duplicates_api_v1_duplicates_get",
+        "operationId": "duplicates_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+            "description": "No response body"
           }
         },
-        "summary": "Duplicates",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "books"
         ]
@@ -3212,42 +1764,17 @@
     },
     "/api/v1/events": {
       "get": {
-        "operationId": "events_api_v1_events_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 500,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
+        "operationId": "events_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Events",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "inventory"
         ]
@@ -3255,14 +1782,25 @@
     },
     "/api/v1/exports/{kind}": {
       "get": {
-        "operationId": "export_api_v1_exports__kind__get",
+        "description": "The catalog (`books.csv`) or the copies (`copies.csv`) as a CSV file for a spreadsheet.",
+        "operationId": "exports_retrieve",
         "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "schema": {
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "kind",
             "required": true,
             "schema": {
-              "title": "Kind",
               "type": "string"
             }
           }
@@ -3270,1114 +1808,283 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
+              "text/csv": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "type": "string"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "Export",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "exports"
         ]
       }
     },
-    "/api/v1/integrations/ocrmd": {
-      "get": {
-        "description": "ocrmd's destination descriptor: configure this URL as a `[[sinks]]` entry in ocrmd.toml and a\npage's Send button files it under a book here.",
-        "operationId": "ocrmd_descriptor_api_v1_integrations_ocrmd_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Ocrmd Descriptor",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "post": {
-        "description": "A page from ocrmd's Send: stored under the book the options (or the document's ISBN, or an earlier\nimport of the same document) name; a copyright page re-ranks the book's editions.",
-        "operationId": "ocrmd_receive_api_v1_integrations_ocrmd_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OcrmdEnvelope"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Ocrmd Receive",
-        "tags": [
-          "integrations"
-        ]
-      }
-    },
     "/api/v1/locations": {
       "get": {
-        "operationId": "locations_api_v1_locations_get",
+        "operationId": "locations_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+            "description": "No response body"
           }
         },
-        "summary": "Locations",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
       }
     },
-    "/api/v1/market": {
-      "get": {
-        "description": "The catalog on the open market: books valued and on what basis, the total and median value, what each\nsource priced, and the `limit` books worth most.",
-        "operationId": "market_summary_api_v1_market_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Market Summary",
-        "tags": [
-          "market"
-        ]
-      }
-    },
-    "/api/v1/scans": {
-      "get": {
-        "operationId": "list_scans_api_v1_scans_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "in": "query",
-            "name": "source",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Source"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Scans",
-        "tags": [
-          "scans"
-        ]
-      },
-      "post": {
-        "operationId": "scan_api_v1_scans_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScanIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Scan",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/accept-best": {
-      "post": {
-        "operationId": "accept_best_api_v1_scans_accept_best_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BulkAcceptIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Accept Best",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/image": {
-      "post": {
-        "operationId": "scan_image_api_v1_scans_image_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_scan_image_api_v1_scans_image_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Scan Image",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/{scan_id}": {
-      "get": {
-        "operationId": "get_scan_api_v1_scans__scan_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Scan",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/{scan_id}/accept": {
-      "post": {
-        "operationId": "accept_scan_api_v1_scans__scan_id__accept_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AcceptIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Accept Scan",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/{scan_id}/image": {
-      "get": {
-        "description": "The page image of a digitized inventory card (needs BOOKSTORE_CARD_IMAGES).",
-        "operationId": "card_image_api_v1_scans__scan_id__image_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Card Image",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/{scan_id}/reject": {
-      "post": {
-        "operationId": "reject_scan_api_v1_scans__scan_id__reject_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NoteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Reject Scan",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
-    "/api/v1/scans/{scan_id}/retry": {
-      "post": {
-        "operationId": "retry_scan_api_v1_scans__scan_id__retry_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "scan_id",
-            "required": true,
-            "schema": {
-              "title": "Scan Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Retry Scan",
-        "tags": [
-          "scans"
-        ]
-      }
-    },
     "/api/v1/search": {
       "get": {
-        "description": "The catalog's books, matched, filtered, sorted and grouped: Search and Browse both list from here.",
-        "operationId": "search_books_api_v1_search_get",
+        "description": "The catalog's books, matched, filtered, sorted and grouped: Search and Browse both list from here.\nEvery word must appear, as a prefix; when none matches exactly, the closest spellings come back with\n`fuzzy` set (and no next page).",
+        "operationId": "search_retrieve",
         "parameters": [
           {
-            "description": "Default: `relevance` with words, `value` with a value filter, else `title`",
+            "description": "Every word in the book's authors, as a prefix",
             "in": "query",
-            "name": "sort",
-            "required": false,
+            "name": "author",
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "relevance",
-                    "title",
-                    "author",
-                    "year",
-                    "publisher",
-                    "value",
-                    "added",
-                    "rarity"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Default: `relevance` with words, `value` with a value filter, else `title`",
-              "title": "Sort"
-            }
-          },
-          {
-            "description": "Default: `desc` for `value` and `added`, else `asc`; `relevance` is always best first. Books without the sort's field come last",
-            "in": "query",
-            "name": "order",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "asc",
-                    "desc"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Default: `desc` for `value` and `added`, else `asc`; `relevance` is always best first. Books without the sort's field come last",
-              "title": "Order"
-            }
-          },
-          {
-            "description": "List the books in groups, in group order; under `author` and `section` a book is listed once per author or section. The first page carries `groups` with their counts",
-            "in": "query",
-            "name": "group",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "letter",
-                    "author",
-                    "section",
-                    "publisher",
-                    "decade",
-                    "binding",
-                    "value",
-                    "rarity"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "List the books in groups, in group order; under `author` and `section` a book is listed once per author or section. The first page carries `groups` with their counts",
-              "title": "Group"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 25,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "default": "",
-              "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock",
-              "title": "Q",
+              "maxLength": 300,
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "`unknown`: no binding recorded\n\n* `paperback` - paperback\n* `hardcover` - hardcover\n* `mass_market` - mass_market\n* `trade_paperback` - trade_paperback\n* `library_binding` - library_binding\n* `board` - board\n* `spiral` - spiral\n* `other` - other\n* `unknown` - unknown",
             "in": "query",
-            "name": "author",
-            "required": false,
+            "name": "binding",
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "paperback",
+                "hardcover",
+                "mass_market",
+                "trade_paperback",
+                "library_binding",
+                "board",
+                "spiral",
+                "other",
+                "unknown"
               ],
-              "title": "Author"
-            }
-          },
-          {
-            "in": "query",
-            "name": "subject",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Subject"
-            }
-          },
-          {
-            "description": "A tag; the inventory cards' shelf sections are tags",
-            "in": "query",
-            "name": "tag",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "A tag; the inventory cards' shelf sections are tags",
-              "title": "Tag"
-            }
-          },
-          {
-            "description": "A shelf path: books with a copy there or below it",
-            "in": "query",
-            "name": "location",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "A shelf path: books with a copy there or below it",
-              "title": "Location"
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
             "in": "query",
             "name": "collection",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Collection"
-            }
-          },
-          {
-            "in": "query",
-            "name": "publisher",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Publisher"
-            }
-          },
-          {
-            "description": "`unknown`: no binding recorded",
-            "in": "query",
-            "name": "binding",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "paperback",
-                    "hardcover",
-                    "unknown"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`unknown`: no binding recorded",
-              "title": "Binding"
-            }
-          },
-          {
-            "description": "First published in or after",
-            "in": "query",
-            "name": "year_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9999,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "First published in or after",
-              "title": "Year From"
-            }
-          },
-          {
-            "description": "First published in or before",
-            "in": "query",
-            "name": "year_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 9999,
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "First published in or before",
-              "title": "Year To"
-            }
-          },
-          {
-            "description": "Market value at least this, in cents (a value from similar books is none)",
-            "in": "query",
-            "name": "value_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Market value at least this, in cents (a value from similar books is none)",
-              "title": "Value From"
-            }
-          },
-          {
-            "description": "Market value at most this, in cents",
-            "in": "query",
-            "name": "value_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Market value at most this, in cents",
-              "title": "Value To"
-            }
-          },
-          {
-            "in": "query",
-            "name": "in_stock",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "In Stock",
-              "type": "boolean"
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
             "description": "`true`: with a cover image; `false`: without",
             "in": "query",
             "name": "cover",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
+              "nullable": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "`next_cursor` from the page before",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "List the books in groups, in group order; under `author` and `section` a book is listed once per author or section. The first page carries `groups` with their counts\n\n* `letter` - letter\n* `author` - author\n* `section` - section\n* `publisher` - publisher\n* `decade` - decade\n* `binding` - binding\n* `value` - value\n* `rarity` - rarity",
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "enum": [
+                "letter",
+                "author",
+                "section",
+                "publisher",
+                "decade",
+                "binding",
+                "value",
+                "rarity"
               ],
-              "description": "`true`: with a cover image; `false`: without",
-              "title": "Cover"
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only books with a copy in stock",
+            "in": "query",
+            "name": "in_stock",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A shelf path: books with a copy there or below it",
+            "in": "query",
+            "name": "location",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default: `desc` for `value`, `added` and `rarity`, else `asc`; `relevance` is always best first. Books without the sort's field come last\n\n* `asc` - asc\n* `desc` - desc",
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
             "description": "`true`: valued from market prices; `false`: not",
             "in": "query",
             "name": "priced",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "`true`: valued from market prices; `false`: not",
-              "title": "Priced"
+              "nullable": true,
+              "type": "boolean"
             }
           },
           {
-            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
+            "description": "Every word in the book's publisher, as a prefix",
+            "in": "query",
+            "name": "publisher",
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Words, an ISBN, or prefixes: author: subject: tag: publisher: collection: in: (a shelf) year:1900-1950 value:5-20 status:in_stock rarity:rare",
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)\n\n* `rare` - rare\n* `scarce` - scarce",
             "in": "query",
             "name": "rarity",
-            "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "rare",
-                    "scarce"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "rare",
+                "scarce"
               ],
-              "description": "`rare`, or `scarce` for rare and scarce: signs read from the market, the editions and the card (not an appraisal)",
-              "title": "Rarity"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Search Books",
-        "tags": [
-          "search"
-        ]
-      }
-    },
-    "/api/v1/search/inside": {
-      "get": {
-        "description": "Pages inside the books: every word (as a prefix), or by meaning (needs `bookstore embed`). Snippets\nmark matched words with U+0002 and U+0003.",
-        "operationId": "search_inside_api_v1_search_inside_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": true,
-            "schema": {
-              "maxLength": 500,
-              "minLength": 2,
-              "title": "Q",
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "Default: `relevance` with words, `value` with a value filter, else `title`\n\n* `relevance` - relevance\n* `title` - title\n* `author` - author\n* `year` - year\n* `publisher` - publisher\n* `value` - value\n* `added` - added\n* `rarity` - rarity",
             "in": "query",
-            "name": "book",
-            "required": false,
+            "name": "sort",
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "relevance",
+                "title",
+                "author",
+                "year",
+                "publisher",
+                "value",
+                "added",
+                "rarity"
               ],
-              "title": "Book"
-            }
-          },
-          {
-            "in": "query",
-            "name": "mode",
-            "required": false,
-            "schema": {
-              "default": "words",
-              "pattern": "^(words|meaning)$",
-              "title": "Mode",
+              "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "Every word in the book's subjects, as a prefix",
             "in": "query",
-            "name": "limit",
-            "required": false,
+            "name": "subject",
             "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "A tag; the inventory cards' shelf sections are tags",
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Market value at least this, in cents (a value from similar books is none)",
+            "in": "query",
+            "name": "value_from",
+            "schema": {
+              "minimum": 0,
               "type": "integer"
             }
           },
           {
+            "description": "Market value at most this, in cents",
             "in": "query",
-            "name": "cursor",
-            "required": false,
+            "name": "value_to",
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Search Inside",
-        "tags": [
-          "search"
-        ]
-      }
-    },
-    "/api/v1/search/semantic": {
-      "get": {
-        "description": "Books by meaning: the query's embedding against every book's (needs BOOKSTORE_OLLAMA_URL and `bookstore embed`).",
-        "operationId": "semantic_api_v1_search_semantic_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": true,
-            "schema": {
-              "maxLength": 500,
-              "minLength": 2,
-              "title": "Q",
-              "type": "string"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           {
+            "description": "First published in or after",
             "in": "query",
-            "name": "limit",
-            "required": false,
+            "name": "year_from",
             "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
+              "maximum": 9999,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "First published in or before",
+            "in": "query",
+            "name": "year_to",
+            "schema": {
+              "maximum": 9999,
+              "minimum": 0,
               "type": "integer"
             }
           }
@@ -4386,23 +2093,20 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {},
+                  "type": "object"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": ""
           }
         },
-        "summary": "Semantic",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "search"
         ]
@@ -4410,50 +2114,17 @@
     },
     "/api/v1/shelving-plan": {
       "get": {
-        "operationId": "shelving_plan_api_v1_shelving_plan_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "root",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Root",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "all_copies",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "All Copies",
-              "type": "boolean"
-            }
-          }
-        ],
+        "operationId": "shelving_plan_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Shelving Plan",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -4461,50 +2132,17 @@
     },
     "/api/v1/shelving-plan/apply": {
       "post": {
-        "operationId": "apply_shelving_api_v1_shelving_plan_apply_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "root",
-            "required": false,
-            "schema": {
-              "default": "",
-              "title": "Root",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "all_copies",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "All Copies",
-              "type": "boolean"
-            }
-          }
-        ],
+        "operationId": "shelving_plan_apply_create",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "No response body"
           }
         },
-        "summary": "Apply Shelving",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
         ]
@@ -4512,77 +2150,19 @@
     },
     "/api/v1/tags": {
       "get": {
-        "operationId": "tags_api_v1_tags_get",
+        "operationId": "tags_retrieve",
         "responses": {
           "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+            "description": "No response body"
           }
         },
-        "summary": "Tags",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
         "tags": [
           "organize"
-        ]
-      }
-    },
-    "/healthz": {
-      "get": {
-        "operationId": "healthz_healthz_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Healthz",
-        "tags": [
-          "ops"
-        ]
-      }
-    },
-    "/readyz": {
-      "get": {
-        "operationId": "readyz_readyz_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Readyz",
-        "tags": [
-          "ops"
-        ]
-      }
-    },
-    "/version": {
-      "get": {
-        "operationId": "version_info_version_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Version Info",
-        "tags": [
-          "ops"
         ]
       }
     }
