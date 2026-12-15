@@ -17,6 +17,7 @@ PRODUCTION = SHOP.production
 TESTING = SHOP.app_env == "test"
 
 SECRET_KEY = SHOP.secret_key
+SECRET_KEY_FALLBACKS = list(SHOP.secret_key_fallbacks)
 DEBUG = SHOP.debug
 ALLOWED_HOSTS = list(SHOP.allowed_hosts)
 CSRF_TRUSTED_ORIGINS = [SHOP.site_url] if SHOP.site_url.startswith("https://") else []

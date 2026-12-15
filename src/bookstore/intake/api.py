@@ -29,6 +29,7 @@ from ..core.api import acting, cursor, limit, money, out, page
 from ..core.errors import ApiError
 from ..core.records import Observation
 from ..enrich.providers import Lookup
+from ..inventory.services import CONDITIONS
 from . import services as intake
 from .models import Scan, ScanStatus
 from .transfer import condition
@@ -53,8 +54,8 @@ def _condition(value: str | None) -> str | None:
     """A condition as inventory names it ("Very Good" -> very_good), checked here rather than at acceptance."""
     try:
         return condition(value)
-    except ValueError as exc:
-        raise serializers.ValidationError(str(exc)) from exc
+    except ValueError:
+        raise serializers.ValidationError(f"condition must be one of: {', '.join(CONDITIONS)}") from None
 
 
 class ScanIn(serializers.Serializer):

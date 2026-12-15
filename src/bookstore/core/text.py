@@ -42,9 +42,11 @@ def squash(value: str | None) -> str:
     """Collapse whitespace and trim stray punctuation at the ends (``"- Avon"`` -> ``"Avon"``)."""
     if not value:
         return ""
+    # Whitespace is single spaces after the first line, so plain strips do what an anchored character class
+    # would, in linear time (a class like ``[…]+$`` backtracks quadratically on a long run of its characters).
     value = _SPACES.sub(" ", str(value)).strip()
-    value = re.sub(r"^[\s\-–—:;,./&*]+", "", value)
-    value = re.sub(r"[\s\-–—:;,/&*]+$", "", value)
+    value = value.lstrip(" -–—:;,./&*")
+    value = value.rstrip(" -–—:;,/&*")
     if not _KEEP_DOT.search(value):
         value = re.sub(r"(?<!\.)\.$", "", value)
     return value.strip()

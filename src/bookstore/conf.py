@@ -88,6 +88,7 @@ class Settings:
     app_env: str = "development"             # APP_ENV: development | test | production
     debug: bool = False                      # BOOKSTORE_DEBUG: Django's debug pages (never in production)
     secret_key: str = DEV_SECRET             # BOOKSTORE_SECRET_KEY: required in production
+    secret_key_fallbacks: tuple[str, ...] = ()   # BOOKSTORE_SECRET_KEY_FALLBACKS: keys being rotated out (sessions, API keys)
     allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "[::1]")
     site_url: str = "http://127.0.0.1:8040"  # BOOKSTORE_SITE_URL: the public address (links in emails, Stripe's return pages)
     database_url: str = "postgres://bookstore:bookstore@127.0.0.1:5432/bookstore"
@@ -185,6 +186,7 @@ def load_settings(env: Mapping[str, str] | None = None, dotenv: Path | None = Pa
         app_env=app_env,
         debug=_flag(env.get("BOOKSTORE_DEBUG"), default=app_env == "development") and not production,
         secret_key=secret,
+        secret_key_fallbacks=_list(env.get("BOOKSTORE_SECRET_KEY_FALLBACKS")),
         allowed_hosts=_list(env.get("BOOKSTORE_ALLOWED_HOSTS")) or Settings.allowed_hosts,
         site_url=site_url,
         database_url=env.get("DATABASE_URL") or Settings.database_url,
