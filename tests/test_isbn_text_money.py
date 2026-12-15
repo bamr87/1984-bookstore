@@ -117,3 +117,15 @@ def test_expand_spells_out_a_typists_shortcuts():
     assert expand("BOOK OF GODS & RITES & ANC. CALENDAR") == "BOOK OF GODS & RITES & ancient CALENDAR"
     assert expand("Between Us") == "Between Us"                              # a word, not an abbreviation
     assert similarity("COMMUNISTIC SOCIETIES OF THE US", "Communistic Societies of the United States") == 1.0
+
+
+def test_squash_is_linear_on_long_runs_of_punctuation():
+    """A run of separators that does not reach the end used to backtrack quadratically (CodeQL py/polynomial-redos)."""
+    import time
+
+    from bookstore.core.text import squash
+
+    started = time.perf_counter()
+    assert squash("- Avon -" + " -" * 50_000 + " x").startswith("Avon")
+    assert squash("- Avon, ") == "Avon" and squash("Penguin Books Ltd.") == "Penguin Books Ltd." and squash("The End.") == "The End"
+    assert time.perf_counter() - started < 1.0

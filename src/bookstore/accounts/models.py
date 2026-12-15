@@ -3,13 +3,14 @@ and API keys for machines (the MCP server, ocrmd's Send, scripts)."""
 
 from __future__ import annotations
 
-import hashlib
+import hmac
 import secrets
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 # The staff roles, each a group with its permissions (migration 0002). A role is what a person does in the
 # shop; is_superuser stays for the owner's own account.
@@ -76,8 +77,16 @@ class ApiKey(models.Model):
         return f"{self.name} (bk_{self.prefix}_…)"
 
     @staticmethod
-    def hash(secret: str) -> str:
-        return hashlib.sha256(secret.encode()).hexdigest()
+    def hash(secret: str, server_key: str | None = None) -> str:
+        """HMAC-SHA256 of the key's secret, keyed with the site's secret key. The secret is 256 random bits, so a
+        fast hash is the right one (a slow password hash would only slow every API call); the server key means a
+        copy of the database alone cannot be used to test guesses."""
+        return salted_hmac("bookstore.accounts.ApiKey", secret, secret=server_key, algorithm="sha256").hexdigest()
+
+    def matches(self, secret: str) -> bool:
+        """Whether ``secret`` is this key's, under the current secret key or one it replaced (SECRET_KEY_FALLBACKS)."""
+        keys = [settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", [])]
+        return any(hmac.compare_digest(self.digest, self.hash(secret, key)) for key in keys)
 
     @classmethod
     def issue(cls, user, name: str) -> tuple["ApiKey", str]:
