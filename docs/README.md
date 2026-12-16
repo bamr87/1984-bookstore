@@ -12,7 +12,7 @@
 | [`AGENTS.md`](../AGENTS.md) | Back from the memory hole: the catalog, inventory, sales and online store and library of a shop of used and rare books, with barcode and inventory-card intake, Open Library matching with a review queue, a till, and listings on Shopify and… |
 | [`CHANGELOG.md`](../CHANGELOG.md) | What changed in each release of 1984 Bookstore. |
 | [`SECURITY.md`](../SECURITY.md) | How to report a vulnerability in 1984 Bookstore, what is in scope, and how the shop's secrets are kept. |
-| [`RELEASING.md`](../RELEASING.md) | This repo uses the standardized [bamr87 release pipeline](https://github.com/bamr87/.github#readme). |
+| [`RELEASING.md`](../RELEASING.md) | How a release of 1984 Bookstore is cut and published: release-please's release PR, the tag, and the container image on GHCR. |
 
 ### `docs/`
 
