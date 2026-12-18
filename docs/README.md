@@ -11,7 +11,8 @@
 | --- | --- |
 | [`AGENTS.md`](../AGENTS.md) | Back from the memory hole: the catalog, inventory, sales and online store and library of a shop of used and rare books, with barcode and inventory-card intake, Open Library matching with a review queue, a till, and listings on Shopify and… |
 | [`CHANGELOG.md`](../CHANGELOG.md) | What changed in each release of 1984 Bookstore. |
-| [`SECURITY.md`](../SECURITY.md) | How to report a vulnerability in 1984 Bookstore, and what is in scope. |
+| [`SECURITY.md`](../SECURITY.md) | How to report a vulnerability in 1984 Bookstore, what is in scope, and how the shop's secrets are kept. |
+| [`RELEASING.md`](../RELEASING.md) | How a release of 1984 Bookstore is cut and published: release-please's release PR, the tag, and the container image on GHCR. |
 
 ### `docs/`
 
@@ -26,6 +27,7 @@
 | [`docs/market-value.md`](market-value.md) | What the shop's books are worth on the open market: prices for every ISBN from Better World Books (through Open Library) and eBay, kept as history, and an estimated retail value for each book with its basis and confidence. |
 | [`docs/migrating-from-sqlite.md`](migrating-from-sqlite.md) | The cutover runbook: how to bring a shop's SQLite database (1984 Bookstore 0.1, the FastAPI app) into the Postgres database the Django app runs on, check that everything arrived, and fall back if it does not. |
 | [`docs/openlibrary-mirror.md`](openlibrary-mirror.md) | A local copy of Open Library, built from its monthly data dumps: every author, work, edition and ISBN, queried by the matcher and the enrichment instead of the web API. |
+| [`docs/operations.md`](operations.md) | Running 1984 Bookstore in production: what runs where, how a release ships, how it is backed up and restored, how to roll back, and what to watch. For the shop's owner and whoever keeps the server. |
 | [`docs/orders-and-till.md`](orders-and-till.md) | How a book leaves the shop, from any channel: the order every sale is, the steps it goes through, the money, and the till where a clerk rings it up. |
 | [`docs/ROADMAP.md`](ROADMAP.md) | From a single-shop catalog tool to a production store: what is built, what is next, and what is the maintainer's to do. The decision behind it is [ADR 0001](adr/0001-django-postgres-and-commerce.md). |
 | [`docs/sales-channels.md`](sales-channels.md) | How the shop's stock is listed on Shopify, eBay, AbeBooks and Biblio: what each channel needs and where to get it, what happens when a copy sells, how a copy sold twice is handled, the webhook addresses to register, and what a person still… |

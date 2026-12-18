@@ -1,0 +1,50 @@
+name: Release
+
+# kit: sdlc v0.2.1 — thin caller of the fleet's ONE release-please workflow (decision D3, UPS-REPO-21):
+# bamr87/bamr87's reusable release-please.yml, pinned to its floating major tag (UPS-WORK-10). On a push to
+# main it opens or updates the release PR (version and CHANGELOG.md); merging that PR tags vX.Y.Z, and the
+# publish job below builds the container image and pushes it to ghcr.io/bash-365/1984-bookstore.
+#
+# The credential goes BY NAME: GitHub hands `secrets: inherit` only to a reusable workflow of the caller's
+# own owner, and this repo (bash-365) calls workflows owned by bamr87. The hub's @v2 takes one secret today,
+# RELEASE_PLEASE_TOKEN; without it the release PR opens only if Settings > Actions lets GITHUB_TOKEN create
+# pull requests. When the hub tags its release-app support (bamr87/bamr87#942) and moves v2, pass
+# RELEASE_APP_CLIENT_ID and RELEASE_APP_PRIVATE_KEY here as well (RELEASING.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: bamr87/bamr87/.github/workflows/release-please.yml@v2
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+  # Publishing is the caller's (the hub's workflow only tags): chained off release_created in the same run,
+  # so the tag needs no token of its own to trigger it. The image is the release; there is no PyPI package.
+  # No secrets are passed: GHCR takes the run's own GITHUB_TOKEN, and the other registries are switched off.
+  publish:
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    uses: bamr87/.github/.github/workflows/publish.yml@v1
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+      version: ${{ needs.release.outputs.version }}
+      pypi: false
+      ghcr: true
+    permissions:
+      contents: write
+      packages: write
+      id-token: write

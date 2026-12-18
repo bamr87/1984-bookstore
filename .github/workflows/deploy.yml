@@ -1,0 +1,72 @@
+name: Deploy
+
+# Deploys a released image to the shop's server on Google Cloud (hub ADR 0020): run by hand, from a release
+# tag only (UPS-OPS-41), into a GitHub Environment whose reviewers approve production. It signs in with
+# GitHub's own token through Workload Identity Federation (no stored key), reaches the node only through
+# the identity-aware tunnel, runs tools/ops/deploy.sh there (backup, pull, migrate, start, roll back if not
+# ready), then checks the public /readyz and /version (UPS-OPS-42).
+#
+# Each Environment (staging, production) holds these variables: GCP_WORKLOAD_IDENTITY_PROVIDER,
+# GCP_DEPLOY_SERVICE_ACCOUNT, GCP_PROJECT, GCP_ZONE, GCP_NODE, NODE_APP_DIR (the folder holding
+# compose.prod.yml and .env on the node) and SITE_URL. Setting them up is the maintainer's
+# (docs/operations.md, "First deploy").
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to deploy, e.g. 0.2.0 (its image must be on GHCR)
+        required: true
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.SITE_URL }}
+    env:
+      VERSION: ${{ inputs.version }}
+      IMAGE: ghcr.io/${{ github.repository }}:${{ inputs.version }}
+      ZONE: ${{ vars.GCP_ZONE }}
+      NODE: ${{ vars.GCP_NODE }}
+      APP_DIR: ${{ vars.NODE_APP_DIR }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: The version is a release
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3"; exit 1; }
+      - uses: actions/checkout@v5
+        with:
+          ref: v${{ inputs.version }}
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.GCP_PROJECT }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Copy the release's compose file and scripts to the node
+        run: |
+          gcloud compute scp --tunnel-through-iap --zone "$ZONE" \
+            compose.prod.yml tools/ops/deploy.sh tools/ops/backup.sh tools/ops/restore-drill.sh "$NODE:$APP_DIR/"
+      - name: Deploy on the node
+        run: gcloud compute ssh --tunnel-through-iap --zone "$ZONE" "$NODE" --command "cd '$APP_DIR' && ./deploy.sh '$IMAGE'"
+      - name: The site answers, on the new version
+        run: |
+          for _ in $(seq 1 30); do curl -fsS "$SITE_URL/readyz" >/dev/null && break; sleep 5; done
+          curl -fsS "$SITE_URL/readyz"
+          served="$(curl -fsS "$SITE_URL/version" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+          [[ "$served" == "$VERSION" ]] || { echo "::error::the site serves $served, not $VERSION"; exit 1; }
+          echo "deployed $VERSION to ${{ inputs.environment }}" >> "$GITHUB_STEP_SUMMARY"

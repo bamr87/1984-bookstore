@@ -36,6 +36,8 @@ bookstore staff add you@example.com --role Owner
 | `src/bookstore/catalog/` | Books, authors, subjects, tags, collections, editions, embeddings; `services` (add, update, merge, reindex), `organize`, `search`, exports |
 | `src/bookstore/inventory/` | Copies and locations; every status change locks the copy's row |
 | `src/bookstore/sales/` | Orders for every channel, payments, refunds, shipments; the till at `/staff/till/` |
+| `src/bookstore/storefront/` | The public store and library at `/`: book, author, subject and collection pages, search inside (snippets), the public Ask and its limits, the cart, Stripe checkout and its webhook, customer accounts (allauth), staff two-factor, the want list, emails |
+| `src/bookstore/channels/` | Shopify, eBay, AbeBooks and Biblio: listings kept in step with the stock, their orders in, fulfilment out, feeds, webhooks |
 | `src/bookstore/intake/`, `enrich/`, `scan/` | Scans and the review queue; metadata providers, the matcher, the Open Library mirror, editions, covers; barcode photos, inventory cards, Document AI |
 | `src/bookstore/market/`, `library/` | Open-market prices, values and rarity; text from inside the books, search by meaning and Ask |
 | `src/bookstore/analytics/`, `staff/`, `mcp/`, `graph.py` | Reports; the staff workbench; the MCP server (`bookstore-mcp`); the Neo4j graph |
