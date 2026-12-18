@@ -268,6 +268,8 @@ def set_condition(ref: int | str, condition: str) -> dict[str, Any]:
         copy = lock_copy(ref, (Status.IN_STOCK, Status.RESERVED), "regrade it")
         Copy.objects.filter(id=copy.id).update(condition=condition, updated_at=timezone.now())
         log_event("copy.graded", book_id=copy.book_id, copy_id=copy.id, sku=copy.sku, frm=copy.condition, to=condition)
+        for trigger in CHANGE_TRIGGERS:   # a listing shows the grade: the channels update it now, not at the next reconcile
+            transaction.on_commit(lambda t=trigger, cid=copy.id, st=copy.status: t(cid, st, st))
     return get_copy(copy.id)
 
 
@@ -316,11 +318,12 @@ def sell(ref: int | str, *, price_cents: int | None = None, channel: str = "stor
     return get_copy(ref)
 
 
-def return_sale(ref: int | str) -> dict[str, Any]:
-    """Undo the copy's sale: back in stock where it was, and the money refunded on its order."""
+def return_sale(ref: int | str, *, restock: bool = True, reason: str = "") -> dict[str, Any]:
+    """Undo the copy's sale: back in stock where it was (or withdrawn, when it came back damaged), and the
+    money refunded on its order."""
     from ..sales.services import return_copy
 
-    return_copy(ref)
+    return_copy(ref, restock=restock, reason=reason)
     return get_copy(ref)
 
 

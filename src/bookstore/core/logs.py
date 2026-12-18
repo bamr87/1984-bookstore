@@ -17,7 +17,7 @@ _SECRETS = re.compile(
     r"(sk-ant-[\w-]+|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w+|AIza[\w-]{30,}"   # the fleet's token prefixes
     r"|sk_(?:live|test)_\w+|rk_(?:live|test)_\w+|whsec_\w+"                       # Stripe keys and webhook secrets
     r"|shp(?:at|ca|pa|ss)_\w+|bk_[0-9a-f]{8}_[\w-]+"                               # Shopify tokens, this shop's API keys
-    r"|v\^1\.1#i\^1#[\w#^.\-]+)"                                                    # eBay user tokens
+    r"|v\^1\.1#i\^1#[\w#^.\-+/=]+)"                                                 # eBay user tokens (base64 after the prefix)
 )
 _STANDARD = set(vars(logging.makeLogRecord({}))) | {"request_id"}
 

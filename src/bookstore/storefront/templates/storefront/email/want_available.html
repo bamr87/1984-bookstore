@@ -1,0 +1,6 @@
+{% extends "storefront/email/_frame.html" %}
+{% block body %}
+<p>A copy of <a href="{{ url }}"><em>{{ book.title }}</em></a>{% if book.authors %} by {{ book.authors|join:", " }}{% endif %} is in stock.</p>
+<p>Copies are unique and sell on several channels, so it may not stay long. This is the only email about it.</p>
+<p><a href="{{ stop }}">Stop hearing about this book</a>.</p>
+{% endblock %}

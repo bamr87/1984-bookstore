@@ -5,10 +5,11 @@ from __future__ import annotations
 from django.urls import path
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from ..accounts.permissions import HasPerm
 from ..catalog.api import find_book, valid
 from ..catalog.organize import apply_plan, shelving_plan
 from ..core.api import acting, cursor, flag, limit, money, out, page
@@ -49,6 +50,11 @@ class SellIn(serializers.Serializer):
 
 class NoteIn(serializers.Serializer):
     note = serializers.CharField(max_length=500, required=False, allow_null=True, allow_blank=True)
+
+
+class ReturnIn(serializers.Serializer):
+    restock = serializers.BooleanField(default=True, help_text="Back on the shelf (false: withdrawn, e.g. damaged)")
+    reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
 
 class WithdrawIn(serializers.Serializer):
@@ -103,17 +109,21 @@ def copy(request: Request, ref: str) -> Response:
 
 @extend_schema(tags=["inventory"], request=SellIn)
 @api_view(["POST"])
+@permission_classes([HasPerm.of("sales.add_order")])
 def sell(request: Request, ref: str) -> Response:
     body = valid(SellIn, request)
     acting(request)
     return Response(out(services.sell(ref, price_cents=money(body.get("price"), "price"), channel=body["channel"])))
 
 
-@extend_schema(tags=["inventory"], request=None)
+@extend_schema(tags=["inventory"], request=ReturnIn)
 @api_view(["POST"])
+@permission_classes([HasPerm.of("sales.add_refund")])
 def return_copy(request: Request, ref: str) -> Response:
+    """A sold copy comes back and its price is refunded the way it was paid (managers and the owner)."""
+    body = valid(ReturnIn, request)
     acting(request)
-    return Response(out(services.return_sale(ref)))
+    return Response(out(services.return_sale(ref, restock=body["restock"], reason=body["reason"])))
 
 
 @extend_schema(tags=["inventory"], request=NoteIn)

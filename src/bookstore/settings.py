@@ -23,7 +23,8 @@ ALLOWED_HOSTS = list(SHOP.allowed_hosts)
 CSRF_TRUSTED_ORIGINS = [SHOP.site_url] if SHOP.site_url.startswith("https://") else []
 
 INSTALLED_APPS = [
-    "bookstore.accounts",   # first: its registration/ templates win over the admin's of the same name
+    "bookstore.accounts",     # first: its registration/ templates win over the admin's of the same name
+    "bookstore.storefront",   # before allauth: its allauth/layouts templates put the sign-in pages in the shop's frame
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -37,10 +38,14 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "django_filters",
     "django_typer",
+    "allauth",
+    "allauth.account",
+    "allauth.mfa",
     "bookstore.core",
     "bookstore.catalog",
     "bookstore.inventory",
     "bookstore.sales",
+    "bookstore.channels",
     "bookstore.intake",
     "bookstore.enrich",
     "bookstore.market",
@@ -58,6 +63,8 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
+    "bookstore.storefront.accounts.StaffMfaMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "bookstore.core.middleware.SecurityHeadersMiddleware",
@@ -69,7 +76,8 @@ WSGI_APPLICATION = "bookstore.wsgi.application"
 ASGI_APPLICATION = "bookstore.asgi.application"
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "/accounts/login/"
-LOGIN_REDIRECT_URL = "/staff/"
+LOGIN_REDIRECT_URL = "/account/"   # staff go to /staff/ (storefront.accounts.AccountAdapter)
+CSRF_FAILURE_VIEW = "bookstore.storefront.views.csrf_failure"
 
 TEMPLATES = [
     {
@@ -83,6 +91,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "bookstore.core.context.shop",
+                "bookstore.storefront.context.store",
             ],
         },
     },
@@ -107,8 +116,37 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "release-expired-holds": {"task": "sales.release_expired_holds", "schedule": 60.0},
+    # The sales channels (docs/sales-channels.md): orders polled from eBay and AbeBooks, and every channel
+    # reconciled with the shop's stock (Biblio's file is sent then, when something changed).
+    "channels-poll-orders": {"task": "channels.poll_orders", "schedule": 5 * 60.0},
+    "channels-reconcile": {"task": "channels.reconcile_all", "schedule": 15 * 60.0},
+}
 
 # -- passwords and accounts ----------------------------------------------------------------------------
+# Everyone signs in by email through allauth: customers sign up and verify their address before the first
+# sign-in; staff accounts are made by the owner (their address counts as verified). With BOOKSTORE_STAFF_MFA,
+# staff need an authenticator app (TOTP) before the workbench, the admin or the API by session will open.
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+ACCOUNT_ADAPTER = "bookstore.storefront.accounts.AccountAdapter"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_UNIQUE_EMAIL = True
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
+ACCOUNT_CONFIRM_EMAIL_ON_GET = False          # a mail scanner following the link must not confirm it
+ACCOUNT_LOGOUT_ON_GET = False
+ACCOUNT_LOGOUT_REDIRECT_URL = "/"
+ACCOUNT_EMAIL_SUBJECT_PREFIX = f"{NAME}: "
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if SHOP.site_url.startswith("https://") else "http"
+ACCOUNT_SESSION_REMEMBER = None               # the sign-in form asks
+MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
+MFA_TOTP_ISSUER = NAME
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},

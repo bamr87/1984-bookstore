@@ -1,0 +1,10 @@
+{% extends "storefront/frame.html" %}
+{% comment %}allauth's pages (sign in, sign up, email, password, two-factor) in the shop's frame.{% endcomment %}
+{% block title %}{% block head_title %}{% endblock head_title %} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% block extra_head %}{% endblock extra_head %}{% endblock %}
+{% block page %}
+<section class="panel narrow auth">
+  {% block body %}{% block content %}{% endblock content %}{% endblock body %}
+</section>
+{% endblock %}
+{% block scripts %}{% block extra_body %}{% endblock extra_body %}{% endblock %}

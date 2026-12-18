@@ -4,7 +4,7 @@ names the throwaway Postgres `tools/test.sh` starts."""
 
 import os
 
-for _key in [k for k in os.environ if k.startswith("BOOKSTORE_") or k in ("REDIS_URL", "SENTRY_DSN", "GOOGLE_BOOKS_API_KEY", "NEO4J_PASSWORD")]:
+for _key in [k for k in os.environ if k.startswith("BOOKSTORE_") or k in ("REDIS_URL", "SENTRY_DSN", "GOOGLE_BOOKS_API_KEY", "NEO4J_PASSWORD", "ANTHROPIC_API_KEY")]:
     del os.environ[_key]
 os.environ["APP_ENV"] = "test"
 os.environ["BOOKSTORE_REQUEST_INTERVAL"] = "0"

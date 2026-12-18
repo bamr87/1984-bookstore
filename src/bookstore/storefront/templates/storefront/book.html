@@ -1,0 +1,100 @@
+{% extends "storefront/frame.html" %}
+{% load store %}
+{% block title %}{{ book.title }}{% if book.authors %} by {{ book.authors.0.name }}{% endif %} · {{ SHOP_NAME }}{% endblock %}
+{% block description %}{% if book.description %}{{ book.description|truncatewords:40 }}{% else %}{{ book.title }}{% if book.authors %} by {% for a in book.authors %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% if book.published_year %} ({{ book.published_year }}){% endif %}, at {{ SHOP_NAME }}.{% endif %}{% endblock %}
+{% block meta %}
+  <meta property="og:type" content="book">
+  <meta property="og:title" content="{{ book.title }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:image" content="{{ og_image }}">
+  <meta property="og:site_name" content="{{ SHOP_NAME }}">
+  {% if book.isbn13 %}<meta property="book:isbn" content="{{ book.isbn13 }}">{% endif %}
+  <script type="application/ld+json" nonce="{{ csp_nonce }}">{{ jsonld|safe }}</script>
+{% endblock %}
+{% block page %}
+<article class="book" aria-labelledby="h-book">
+  <div class="book-head">
+    {% if book.cover %}<img class="cover large" src="{{ book.cover }}" alt="Cover of {{ book.title }}" width="180" height="270">{% else %}<span class="cover large blank" aria-hidden="true"></span>{% endif %}
+    <div>
+      <h1 id="h-book">{{ book.title }}{% if book.subtitle %}<span class="subtitle">{{ book.subtitle }}</span>{% endif %}</h1>
+      {% if book.authors %}<p class="byline">by {% for a in book.authors %}<a href="{% url 'storefront:author' a.id a.slug %}">{{ a.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      <dl class="facts">
+        {% if book.publisher %}<dt>Publisher</dt><dd>{{ book.publisher }}</dd>{% endif %}
+        {% if book.published_year %}<dt>First published</dt><dd>{{ book.published_year }}</dd>{% endif %}
+        {% if book.binding %}<dt>Binding</dt><dd>{{ book.binding|capfirst }}</dd>{% endif %}
+        {% if book.pages %}<dt>Pages</dt><dd>{{ book.pages }}</dd>{% endif %}
+        {% if book.isbn13 %}<dt>ISBN</dt><dd class="mono">{{ book.isbn13 }}</dd>{% endif %}
+        {% if book.edition %}<dt>{% if book.edition.confirmed %}Edition{% else %}Probable edition{% endif %}</dt>
+          <dd>{{ book.edition.publisher|default_if_none:"" }}{% if book.edition.published_year %}, {{ book.edition.published_year }}{% endif %}{% if book.edition.physical_format %}, {{ book.edition.physical_format }}{% endif %}{% if book.edition.isbn13 %} <span class="mono">(ISBN {{ book.edition.isbn13 }})</span>{% endif %}</dd>{% endif %}
+        {% if book.rarity %}<dt>Rarity</dt><dd><span class="pill rarity">{{ book.rarity|capfirst }}</span></dd>{% endif %}
+        {% if book.sections %}<dt>Section</dt><dd>{% for s in book.sections %}<a href="{% url 'storefront:books' %}?tag={{ s|urlencode }}">{{ s }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+
+  <section class="for-sale" aria-labelledby="h-copies">
+    <h2 id="h-copies">Copies for sale</h2>
+    {% if book.copies %}
+      <ul class="copies">{% for c in book.copies %}<li class="copy">
+        <div>
+          <p><strong>{{ c.condition }}</strong>{% if c.jacket %}, jacket {{ c.jacket|lower }}{% endif %}{% if c.first_edition %} · First edition{% endif %}{% if c.signed %} · Signed{% endif %}</p>
+          {% if c.notes %}<p class="meta">{{ c.notes }}</p>{% endif %}
+          <p class="meta mono">{{ c.sku }}</p>
+        </div>
+        <div class="buy">
+          <p class="price">{{ c.price_cents|price }}</p>
+          {% if CHECKOUT_OPEN %}<form method="post" action="{% url 'storefront:cart-add' %}">{% csrf_token %}<input type="hidden" name="sku" value="{{ c.sku }}"><input type="hidden" name="next" value="{{ request.path }}"><button type="submit">Add to cart<span class="sr-only">: {{ c.condition }} copy, {{ c.price_cents|price }}</span></button></form>{% endif %}
+        </div>
+      </li>{% endfor %}</ul>
+      {% if not CHECKOUT_OPEN %}<p class="meta">Buying online opens soon; until then, these copies are for sale in the shop.</p>{% endif %}
+    {% else %}
+      <p>No copy is in stock right now.</p>
+      <form class="notify" method="post" action="{% url 'storefront:notify' book.id %}">
+        {% csrf_token %}
+        <label for="notify-email">Email me once when a copy comes in</label>
+        <span class="row"><input id="notify-email" name="email" type="email" autocomplete="email" required maxlength="254" value="{{ email }}"><button type="submit">Notify me</button></span>
+      </form>
+    {% endif %}
+  </section>
+
+  {% if book.description %}<section aria-labelledby="h-about"><h2 id="h-about">About the book</h2><p class="description">{{ book.description|linebreaksbr }}</p></section>{% endif %}
+
+  {% if book.subjects or book.collections %}<section aria-labelledby="h-subjects"><h2 id="h-subjects">Subjects</h2>
+    <ul class="chips">{% for s in book.subjects %}<li><a href="{% url 'storefront:subject' s.id s.slug %}">{{ s.name }}</a></li>{% endfor %}
+    {% for c in book.collections %}<li><a href="{% url 'storefront:collection' c.id c.slug %}">Collection: {{ c.name }}</a></li>{% endfor %}</ul>
+  </section>{% endif %}
+
+  {% if book.cards %}<section class="cards-of" aria-labelledby="h-card">
+    <h2 id="h-card">The inventory card</h2>
+    <p class="eyebrow">Recovered from the Records Department, 1978–84</p>
+    {% for card in book.cards %}<figure class="card-record">
+      {% if card.image %}<img src="{% url 'storefront:card-image' book.id card.scan_id %}" alt="The shop's typed inventory card for {{ book.title }}" loading="lazy">{% endif %}
+      <figcaption><dl class="facts typed">
+        {% if card.title %}<dt>Title</dt><dd>{{ card.title }}</dd>{% endif %}
+        {% if card.author %}<dt>Author</dt><dd>{{ card.author }}</dd>{% endif %}
+        {% if card.publisher %}<dt>Publisher</dt><dd>{{ card.publisher }}</dd>{% endif %}
+        {% if card.section %}<dt>Section</dt><dd>{{ card.section }}</dd>{% endif %}
+        {% if card.binding %}<dt>Binding</dt><dd>{{ card.binding }}</dd>{% endif %}
+        {% if card.list_price %}<dt>List price then</dt><dd>{{ card.list_price }}</dd>{% endif %}
+        {% if card.received %}<dt>Received</dt><dd>{{ card.received|join:", " }}</dd>{% endif %}
+      </dl></figcaption>
+    </figure>{% endfor %}
+  </section>{% endif %}
+
+  {% if book.has_text %}<section aria-labelledby="h-inside">
+    <h2 id="h-inside">Search inside this book</h2>
+    <form class="row" role="search" method="get" action="{% url 'storefront:inside' %}">
+      <input type="hidden" name="book" value="{{ book.id }}">
+      <label class="sr-only" for="inside-q">Words to find inside {{ book.title }}</label>
+      <input id="inside-q" name="q" type="search" maxlength="200" required>
+      <button type="submit">Search inside</button>
+    </form>
+    <p class="meta">Results show a few lines around the words, never a whole page.</p>
+  </section>{% endif %}
+
+  {% if related %}<section aria-labelledby="h-related">
+    <h2 id="h-related">Related books</h2>
+    <ul class="book-grid">{% for b in related %}{% include "storefront/_book.html" %}{% endfor %}</ul>
+  </section>{% endif %}
+</article>
+{% endblock %}

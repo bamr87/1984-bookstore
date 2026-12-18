@@ -1,0 +1,38 @@
+{% load static shop %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt {{ r.number }} · {{ SHOP_NAME }}</title>
+  <link rel="stylesheet" href="{% static 'brand/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'sales/receipt.css' %}">
+</head>
+<body>
+<main class="receipt">
+  <h1>{{ SHOP_NAME }}</h1>
+  {% for line in r.shop.address %}<p class="addr">{{ line }}</p>{% endfor %}
+  {% if r.shop.phone %}<p class="addr">{{ r.shop.phone }}</p>{% endif %}
+  <p class="meta">Receipt {{ r.number }}<br>{{ r.placed_at|default:r.created_at }}</p>
+  <table>
+    <tbody>
+    {% for line in r.lines %}{% if line.active or line.returned_at %}
+      <tr><td>{{ line.title }}<br><span class="meta">{{ line.sku }} · {{ line.condition }}{% if line.returned_at %} · returned{% endif %}</span></td><td class="num">{{ line.price_cents|cents }}</td></tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table>
+  <dl>
+    <dt>Subtotal</dt><dd class="num">{{ r.subtotal_cents|cents }}</dd>
+    {% if r.discount_cents %}<dt>Discount</dt><dd class="num">-{{ r.discount_cents|cents }}</dd>{% endif %}
+    {% if r.tax_cents %}<dt>Tax</dt><dd class="num">{{ r.tax_cents|cents }}</dd>{% endif %}
+    <dt class="total">Total</dt><dd class="num total">{{ r.total_cents|cents }}</dd>
+    {% for p in r.payments %}<dt>{{ p.method|capfirst }}</dt><dd class="num">{{ p.tendered_cents|default:p.amount_cents|cents }}</dd>{% endfor %}
+    {% if r.change_cents %}<dt>Change</dt><dd class="num">{{ r.change_cents|cents }}</dd>{% endif %}
+    {% for f in r.refunds %}<dt>Refunded</dt><dd class="num">-{{ f.amount_cents|cents }}</dd>{% endfor %}
+  </dl>
+  {% if r.shop.note %}<p class="note">{{ r.shop.note }}</p>{% endif %}
+  <p class="motto">The past is in stock</p>
+  <p class="noprint"><button type="button" id="print">Print</button> <a href="/staff/till/">Back to the till</a></p>
+</main>
+<script src="{% static 'sales/receipt.js' %}" nonce="{{ csp_nonce }}" defer></script>
+</body>
+</html>

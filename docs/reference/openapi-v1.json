@@ -1,6 +1,46 @@
 {
   "components": {
     "schemas": {
+      "AddressInRequest": {
+        "properties": {
+          "city": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "country": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "line1": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "line2": {
+            "default": "",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "postal_code": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "region": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AskInRequest": {
         "properties": {
           "question": {
@@ -11,6 +51,100 @@
         },
         "required": [
           "question"
+        ],
+        "type": "object"
+      },
+      "BiblioLineInRequest": {
+        "properties": {
+          "price": {
+            "description": "What the buyer paid for it, e.g. '12.50'; the copy's price when left out",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "sku": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku"
+        ],
+        "type": "object"
+      },
+      "BiblioOrderInRequest": {
+        "properties": {
+          "address": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressInRequest"
+              }
+            ],
+            "nullable": true
+          },
+          "email": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BiblioLineInRequest"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "order_id": {
+            "description": "Biblio's order number, e.g. 1005-8000000-3000000",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paid": {
+            "description": "What Biblio took; the order's total when left out",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "shipping": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "tax": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "lines",
+          "order_id"
         ],
         "type": "object"
       },
@@ -109,6 +243,19 @@
         ],
         "type": "object"
       },
+      "CancelInRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "ChannelEnum": {
         "description": "* `store` - store\n* `web` - web\n* `shopify` - shopify\n* `ebay` - ebay\n* `abebooks` - abebooks\n* `biblio` - biblio\n* `other` - other",
         "enum": [
@@ -162,6 +309,21 @@
         ],
         "type": "object"
       },
+      "DiscountInRequest": {
+        "properties": {
+          "amount": {
+            "description": "Off the subtotal, e.g. '2.00'",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "percent": {
+            "format": "decimal",
+            "pattern": "^-?\\d{0,3}(?:\\.\\d{0,2})?$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ExportInRequest": {
         "properties": {
           "export": {
@@ -175,6 +337,39 @@
         ],
         "type": "object"
       },
+      "FulfilInRequest": {
+        "properties": {
+          "carrier": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "cost": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "service": {
+            "default": "",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "tracking_number": {
+            "default": "",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FulfilmentEnum": {
+        "description": "* `carry_out` - carry_out\n* `pickup` - pickup\n* `ship` - ship",
+        "enum": [
+          "carry_out",
+          "pickup",
+          "ship"
+        ],
+        "type": "string"
+      },
       "JacketConditionEnum": {
         "description": "* `new` - new\n* `fine` - fine\n* `very_good` - very_good\n* `good` - good\n* `fair` - fair\n* `poor` - poor",
         "enum": [
@@ -186,6 +381,26 @@
           "poor"
         ],
         "type": "string"
+      },
+      "LineInRequest": {
+        "properties": {
+          "price": {
+            "description": "A price other than the ticket's, e.g. '4.00'",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "ref": {
+            "description": "A SKU or a copy id",
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
       },
       "MergeInRequest": {
         "properties": {
@@ -199,6 +414,22 @@
           "drop_id"
         ],
         "type": "object"
+      },
+      "MethodEnum": {
+        "description": "* `cash` - cash\n* `card` - card\n* `stripe` - stripe\n* `shopify` - shopify\n* `ebay` - ebay\n* `abebooks` - abebooks\n* `biblio` - biblio\n* `check` - check\n* `store_credit` - store_credit\n* `other` - other",
+        "enum": [
+          "cash",
+          "card",
+          "stripe",
+          "shopify",
+          "ebay",
+          "abebooks",
+          "biblio",
+          "check",
+          "store_credit",
+          "other"
+        ],
+        "type": "string"
       },
       "NoteInRequest": {
         "properties": {
@@ -325,6 +556,58 @@
           "document",
           "page"
         ],
+        "type": "object"
+      },
+      "OpenInRequest": {
+        "properties": {
+          "channel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChannelEnum"
+              }
+            ],
+            "default": "store"
+          },
+          "email": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "maxLength": 0,
+                "type": "string"
+              }
+            ]
+          },
+          "fulfilment": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfilmentEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "PatchedBookPatchRequest": {
@@ -461,6 +744,33 @@
         },
         "type": "object"
       },
+      "PaymentInRequest": {
+        "properties": {
+          "amount": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MethodEnum"
+          },
+          "reference": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "tendered": {
+            "description": "Cash handed over",
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "type": "object"
+      },
       "ReceiveInRequest": {
         "properties": {
           "condition": {
@@ -522,6 +832,70 @@
             "minimum": 1,
             "nullable": true,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RefundInRequest": {
+        "properties": {
+          "amount": {
+            "maxLength": 20,
+            "nullable": true,
+            "type": "string"
+          },
+          "line_ids": {
+            "items": {
+              "maxLength": 20,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "method": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MethodEnum"
+              },
+              {
+                "$ref": "#/components/schemas/NullEnum"
+              }
+            ]
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "restock": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ResolveInRequest": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReturnInRequest": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "restock": {
+            "default": true,
+            "description": "Back on the shelf (false: withdrawn, e.g. damaged)",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -694,6 +1068,16 @@
             "maxLength": 20,
             "nullable": true,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SyncInRequest": {
+        "properties": {
+          "purge": {
+            "default": false,
+            "description": "Biblio only: the file replaces the whole inventory there",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -2245,6 +2629,148 @@
         ]
       }
     },
+    "/api/v1/channels": {
+      "get": {
+        "description": "Each channel: whether it is on (and what it still needs), its last runs, its listings by status and\nits latest errors.",
+        "operationId": "channels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/channels/biblio/orders": {
+      "post": {
+        "description": "Enter a Biblio order from Biblio's email. Entering the same order number again changes nothing.",
+        "operationId": "biblio_order_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/BiblioOrderInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel}/sync": {
+      "post": {
+        "description": "Bring every listing on a channel in step now (Biblio: and send its file). It runs as a task.",
+        "operationId": "sync_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
     "/api/v1/collections": {
       "get": {
         "operationId": "collections_get",
@@ -2651,6 +3177,7 @@
     },
     "/api/v1/copies/{ref}/return": {
       "post": {
+        "description": "A sold copy comes back and its price is refunded the way it was paid (managers and the owner).",
         "operationId": "return_copy_post",
         "parameters": [
           {
@@ -2662,6 +3189,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -2999,6 +3545,78 @@
         ]
       }
     },
+    "/api/v1/listings": {
+      "get": {
+        "description": "Listings, oldest first; filter by ``channel`` and ``status``.",
+        "operationId": "listings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
+    "/api/v1/listings/{listing_id}/retry": {
+      "post": {
+        "description": "Try one listing again now (after fixing what its error said).",
+        "operationId": "retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "channels"
+        ]
+      }
+    },
     "/api/v1/locations": {
       "get": {
         "operationId": "locations_get",
@@ -3067,6 +3685,659 @@
         ],
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}": {
+      "get": {
+        "operationId": "order_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/cancel": {
+      "post": {
+        "operationId": "cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/complete": {
+      "post": {
+        "operationId": "complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/discount": {
+      "post": {
+        "operationId": "discount_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscountInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/fulfil": {
+      "post": {
+        "operationId": "fulfil_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FulfilInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FulfilInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FulfilInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/lines": {
+      "post": {
+        "operationId": "lines_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LineInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/LineInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/lines/{line_id}": {
+      "delete": {
+        "operationId": "line_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No response body"
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/payments": {
+      "post": {
+        "operationId": "payments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/place": {
+      "post": {
+        "operationId": "place_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/refund": {
+      "post": {
+        "operationId": "refund_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/resolve": {
+      "post": {
+        "operationId": "resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveInRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveInRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
         ]
       }
     },
@@ -3486,7 +4757,7 @@
     },
     "/api/v1/scans/{scan_id}/retry": {
       "post": {
-        "operationId": "retry_post",
+        "operationId": "retry_post_2",
         "parameters": [
           {
             "in": "path",
@@ -4021,6 +5292,37 @@
         ],
         "tags": [
           "organize"
+        ]
+      }
+    },
+    "/api/v1/till/lookup": {
+      "get": {
+        "description": "A scan at the till: the copy with this SKU, or the copies on the shelf of the book with this ISBN.",
+        "operationId": "till_lookup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "apiKeyBearer": [],
+            "apiKeyHeader": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "tags": [
+          "orders"
         ]
       }
     }

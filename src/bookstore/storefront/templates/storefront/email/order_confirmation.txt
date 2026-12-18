@@ -1,0 +1,24 @@
+{% load store %}{% autoescape off %}Thank you for your order.
+
+Order {{ order.number }}
+{% for line in order.lines %}
+- {{ line.title }} ({{ line.condition|capfirst }}, {{ line.sku }}): {{ line.price_cents|price }}{% endfor %}
+
+Subtotal: {{ order.subtotal_cents|price }}{% if order.discount_cents %}
+Discount: -{{ order.discount_cents|price }}{% endif %}
+Shipping: {{ order.shipping_cents|price }}{% if order.tax_cents %}
+Tax: {{ order.tax_cents|price }}{% endif %}
+Total paid: {{ order.total_cents|price }}
+{% if order.shipping_address %}
+Shipping to:
+{{ order.shipping_address.name }}
+{{ order.shipping_address.line1 }}{% if order.shipping_address.line2 %}
+{{ order.shipping_address.line2 }}{% endif %}
+{{ order.shipping_address.city }} {{ order.shipping_address.region }} {{ order.shipping_address.postal_code }}
+{{ order.shipping_address.country }}
+{% endif %}
+We will email you again when the books are on their way. You can follow the order here:
+{{ link }}
+
+Reply to this email with any question about the order.
+{% include "storefront/email/_footer.txt" %}{% endautoescape %}

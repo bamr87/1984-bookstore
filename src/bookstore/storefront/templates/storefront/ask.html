@@ -1,0 +1,27 @@
+{% extends "storefront/frame.html" %}
+{% block title %}Ask · {{ SHOP_NAME }}{% endblock %}
+{% block page %}
+<h1>Ask about the books</h1>
+<p>Ask a question about the books in the shop: what there is on a subject, which books an author wrote, what a book is about. Answers come only from the shop's catalog and the pages scanned inside its books, and name the books they draw on. An answer can be wrong; the book pages are the record.</p>
+{% if resting %}
+  <p class="notice" role="status">Ask has used this month's budget and is resting until {{ reopens|date:"F j" }}.</p>
+  <p class="wink">The Records Department reopens on the first.</p>
+  <p><a href="{% url 'storefront:books' %}">Browse the books</a> or <a href="{% url 'storefront:inside' %}">search inside them</a> in the meantime.</p>
+{% else %}
+  <form class="ask" method="post" action="{% url 'storefront:ask' %}">
+    {% csrf_token %}
+    <label for="question">Your question</label>
+    <textarea id="question" name="question" rows="3" maxlength="{{ max }}" required minlength="3"{% if error %} aria-invalid="true" aria-describedby="question-error"{% endif %}>{{ question }}</textarea>
+    {% if error %}<p id="question-error" class="error" role="alert">{{ error }}</p>{% endif %}
+    <p class="meta">Up to {{ max }} characters. Each visitor may ask {{ per_hour }} questions an hour and {{ per_day }} a day.</p>
+    <button type="submit">Ask</button>
+  </form>
+  {% if unavailable %}<p class="error" role="alert">Ask is not available right now. Please try again later.</p>{% endif %}
+  {% if answered %}<section class="answer" aria-labelledby="h-answer">
+    <h2 id="h-answer">Answer</h2>
+    {% if answer %}<p>{% for part in answer %}{% if part.book %}<a href="{% url 'storefront:book' part.book.id part.book.slug %}">{{ part.text }}</a>{% else %}{{ part.text }}{% endif %}{% endfor %}</p>
+    {% else %}<p>No answer this time. Try asking in other words.</p>{% endif %}
+    {% if books %}<h3>Books in the answer</h3><ul class="book-grid">{% for b in books %}{% include "storefront/_book.html" %}{% endfor %}</ul>{% endif %}
+  </section>{% endif %}
+{% endif %}
+{% endblock %}

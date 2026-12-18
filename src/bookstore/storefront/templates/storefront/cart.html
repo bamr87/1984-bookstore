@@ -1,0 +1,36 @@
+{% extends "storefront/frame.html" %}
+{% load store %}
+{% block title %}Your cart · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block page %}
+<h1>Your cart</h1>
+{% if not open %}
+  <p>Checkout is not open yet.</p>
+  <p class="meta">Every book can be browsed here; buying online opens soon.</p>
+{% elif cart.lines %}
+  <table class="cart">
+    <caption class="sr-only">Books in your cart</caption>
+    <thead><tr><th scope="col">Book</th><th scope="col">Copy</th><th scope="col" class="num">Price</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+    <tbody>{% for line in cart.lines %}<tr>
+      <th scope="row"><a href="{% url 'storefront:book-short' line.book_id %}">{{ line.title }}</a></th>
+      <td>{{ line.condition }}{% if line.first_edition %} · First edition{% endif %}{% if line.signed %} · Signed{% endif %} <span class="meta mono">{{ line.sku }}</span></td>
+      <td class="num">{{ line.price_cents|price }}</td>
+      <td><form method="post" action="{% url 'storefront:cart-remove' %}">{% csrf_token %}<input type="hidden" name="sku" value="{{ line.sku }}"><button type="submit" class="ghost small">Remove<span class="sr-only"> {{ line.title }}</span></button></form></td>
+    </tr>{% endfor %}</tbody>
+    <tfoot><tr><th scope="row" colspan="2">Subtotal</th><td class="num">{{ cart.subtotal_cents|price }}</td><td></td></tr></tfoot>
+  </table>
+  {% if countries|length > 1 %}<form class="row" method="post" action="{% url 'storefront:cart-country' %}">
+    {% csrf_token %}
+    <label for="country">Ship to</label>
+    <select id="country" name="country">{% for c in countries %}<option value="{{ c }}"{% if c == cart.country %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    <button type="submit" class="ghost">Change</button>
+  </form>{% endif %}
+  <p class="meta">Shipping{% if countries|length == 1 %} to {{ cart.country }}{% endif %} and any sales tax are added on the payment page. Copies are held for you from the moment you check out until the payment page closes.</p>
+  <form method="post" action="{% url 'storefront:checkout' %}">{% csrf_token %}<button type="submit">Check out</button></form>
+  <p class="meta">Payment is taken by Stripe on its own page; the shop never sees your card.</p>
+{% else %}
+  <p>Your cart is empty.</p>
+  <p class="wink">Nothing in it has come back from the memory hole yet.</p>
+  <p><a href="{% url 'storefront:books' %}">Browse the books</a></p>
+{% endif %}
+{% endblock %}

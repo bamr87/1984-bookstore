@@ -1,0 +1,42 @@
+{% extends "storefront/frame.html" %}
+{% load store %}
+{% block title %}Your account · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block page %}
+<h1>Your account</h1>
+<p>Signed in as <strong>{{ user.email }}</strong>.</p>
+<ul class="chips">
+  <li><a href="{% url 'account_email' %}">Email addresses</a></li>
+  <li><a href="{% url 'account_change_password' %}">Change password</a></li>
+  <li><a href="{% url 'mfa_index' %}">Two-factor authentication</a></li>
+  {% if user.is_staff %}<li><a href="/staff/">Staff workbench</a></li>{% endif %}
+</ul>
+<form method="post" action="{% url 'account_logout' %}">{% csrf_token %}<button type="submit" class="ghost">Sign out</button></form>
+
+<section aria-labelledby="h-orders">
+  <h2 id="h-orders">Your orders</h2>
+  {% if orders %}
+    <table class="cart">
+      <caption class="sr-only">Your orders, newest first</caption>
+      <thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="num">Total</th></tr></thead>
+      <tbody>{% for o in orders %}<tr><th scope="row"><a href="{{ o.url }}">{{ o.number }}</a></th><td>{{ o.placed_at|date:"Y-m-d" }}</td><td>{{ o.label }}</td><td class="num">{{ o.total_cents|price }}</td></tr>{% endfor %}</tbody>
+    </table>
+  {% else %}
+    <p>No orders yet.</p>
+    <p class="wink">Your record is clean.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="h-wants">
+  <h2 id="h-wants">Your want list</h2>
+  {% if wanted %}
+    <ul class="plain wants">{% for w in wanted %}<li>
+      <a href="{% url 'storefront:book' w.book_id w.book_slug %}">{{ w.book.title }}</a>
+      <span class="meta">{% if w.notified_at %}told {{ w.notified_at|date:"Y-m-d" }}{% elif w.confirmed_at %}waiting for a copy{% else %}waiting for you to confirm by email{% endif %}</span>
+      <form class="inline" method="post" action="{% url 'storefront:account-want-remove' w.id %}">{% csrf_token %}<button type="submit" class="ghost small">Remove<span class="sr-only"> {{ w.book.title }}</span></button></form>
+    </li>{% endfor %}</ul>
+  {% else %}
+    <p>Nothing on your want list. A book with no copy in stock has a "Notify me" button.</p>
+  {% endif %}
+</section>
+{% endblock %}

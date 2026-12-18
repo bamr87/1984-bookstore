@@ -1,0 +1,7 @@
+{% autoescape off %}A copy of "{{ book.title }}"{% if book.authors %} by {{ book.authors|join:", " }}{% endif %} is in stock at {{ SHOP_NAME }}.
+
+{{ url }}
+
+Copies are unique and sell on several channels, so it may not stay long. This is the only email about it.
+To stop hearing about this book: {{ stop }}
+{% include "storefront/email/_footer.txt" %}{% endautoescape %}

@@ -1,0 +1,16 @@
+{% extends "storefront/frame.html" %}
+{% block title %}{{ shelf.name }} · {{ SHOP_NAME }}{% endblock %}
+{% block meta %}<meta property="og:title" content="{{ shelf.name }}"><meta property="og:url" content="{{ canonical }}">{% endblock %}
+{% block page %}
+<p class="meta">{% if kind == "author" %}Author{% elif kind == "subject" %}Subject{% else %}Collection{% endif %}</p>
+<h1>{{ shelf.name }}</h1>
+{% if shelf.description %}<p>{{ shelf.description }}</p>{% endif %}
+<p class="meta">{{ shelf.total }} book{{ shelf.total|pluralize }}</p>
+{% if shelf.items %}
+  <ul class="book-grid">{% for b in shelf.items %}{% include "storefront/_book.html" %}{% endfor %}</ul>
+  {% include "storefront/_pager.html" %}
+{% else %}
+  <p>No books here.</p>
+  <p class="wink">Not every record is back from the memory hole yet.</p>
+{% endif %}
+{% endblock %}

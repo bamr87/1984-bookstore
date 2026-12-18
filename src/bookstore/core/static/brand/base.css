@@ -17,3 +17,4 @@ input, select, textarea { font: inherit; color: var(--fleet-color-ink); backgrou
 button, .button { font: inherit; background: var(--fleet-color-primary); color: var(--fleet-color-on-primary); border: 1px solid var(--fleet-color-primary); border-radius: var(--fleet-radius-base); padding: .5rem 1rem; cursor: pointer; text-decoration: none; display: inline-block; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--fleet-color-accent); outline-offset: 2px; }
 .error { color: var(--fleet-color-danger); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: auto; padding: 0; justify-self: start; accent-color: var(--fleet-color-accent); }

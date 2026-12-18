@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Something went wrong · {{ SHOP_NAME }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'brand/marks.css' %}"><link rel="stylesheet" href="{% static 'storefront/store.css' %}"><meta name="robots" content="noindex">{% endblock %}
+{% block header %}{% include "brand/masthead.html" %}{% endblock %}
+{% block main %}
+<section class="panel narrow">
+  <h1>Something went wrong</h1>
+  <p>Something went wrong on our side, and it has been logged. Please try again in a moment.</p>
+  <p class="wink">The Records Department is on it.</p>
+  <p><a href="/">Home</a></p>
+</section>
+{% endblock %}
+{% block footer %}<footer class="footer"><p class="slogans"><span>The past is in stock</span><span>Old is new</span><span>Reading is freedom</span></p></footer>{% endblock %}

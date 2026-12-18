@@ -1,0 +1,9 @@
+{% autoescape off %}Your order {{ order.number }} is on its way.
+{% for s in shipments %}
+Sent by {{ s.carrier }}{% if s.service %} ({{ s.service }}){% endif %}{% if s.tracking_number %}, tracking number {{ s.tracking_number }}{% endif %}.{% endfor %}
+{% for line in order.lines %}
+- {{ line.title }}{% endfor %}
+
+Follow the order here:
+{{ link }}
+{% include "storefront/email/_footer.txt" %}{% endautoescape %}

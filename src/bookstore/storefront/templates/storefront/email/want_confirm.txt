@@ -1,0 +1,9 @@
+{% autoescape off %}Someone, we hope you, asked {{ SHOP_NAME }} to email this address once when a copy of
+"{{ title }}" comes into stock.
+
+To confirm, open this link and press the button:
+{{ confirm }}
+
+If it was not you, ignore this email: nothing more will be sent. To be sure, this link removes the address:
+{{ stop }}
+{% include "storefront/email/_footer.txt" %}{% endautoescape %}
