@@ -55,7 +55,7 @@ bookstore = "bookstore.manage:main"
 bookstore-mcp = "bookstore.mcp.server:main"
 
 [build-system]
-requires = ["setuptools>=77"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
